@@ -10,7 +10,7 @@ public class Element
     public int WidthMm { get; set; }
 
     public string Series { get; set; } = "";
-    public string PalletType { get; set; } = "";
     public bool CanRotate { get; set; }
     public int MaxOtherElementsOnPallet { get; set; }
+    public ICollection<PalletType> AllowedPalletTypes { get; set; } = new List<PalletType>();
 }

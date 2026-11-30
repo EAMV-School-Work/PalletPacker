@@ -21,6 +21,25 @@ namespace PalletPacker.Infrastructure.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ElementAllowedPalletType", b =>
+                {
+                    b.Property<string>("ElementId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("PalletTypeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("ElementId", "PalletTypeCode");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("ElementId", "PalletTypeCode"), false);
+
+                    b.HasIndex("PalletTypeCode");
+
+                    b.ToTable("ElementAllowedPalletTypes", (string)null);
+                });
+
             modelBuilder.Entity("PalletPacker.Core.Entities.Element", b =>
                 {
                     b.Property<string>("Id")
@@ -40,10 +59,6 @@ namespace PalletPacker.Infrastructure.Data.Migrations
 
                     b.Property<string>("OrderId")
                         .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("PalletType")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Series")
                         .IsRequired()
@@ -111,16 +126,71 @@ namespace PalletPacker.Infrastructure.Data.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
-                    b.Property<string>("PalletType")
+                    b.Property<string>("PalletTypeCode")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("SelectionWeight")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<int>("WidthMm")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PalletTypeCode");
+
                     b.ToTable("PalletDefinitions");
+                });
+
+            modelBuilder.Entity("PalletPacker.Core.Entities.PalletType", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("PalletTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "wood-standard",
+                            DisplayName = "Normal wooden pallet"
+                        },
+                        new
+                        {
+                            Code = "steel-standard",
+                            DisplayName = "Normal steel pallet"
+                        },
+                        new
+                        {
+                            Code = "a-frame",
+                            DisplayName = "A-shaped pallet"
+                        });
+                });
+
+            modelBuilder.Entity("ElementAllowedPalletType", b =>
+                {
+                    b.HasOne("PalletPacker.Core.Entities.Element", null)
+                        .WithMany()
+                        .HasForeignKey("ElementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PalletPacker.Core.Entities.PalletType", null)
+                        .WithMany()
+                        .HasForeignKey("PalletTypeCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PalletPacker.Core.Entities.Element", b =>
@@ -128,6 +198,17 @@ namespace PalletPacker.Infrastructure.Data.Migrations
                     b.HasOne("PalletPacker.Core.Entities.Order", null)
                         .WithMany("Elements")
                         .HasForeignKey("OrderId");
+                });
+
+            modelBuilder.Entity("PalletPacker.Core.Entities.PalletDefinition", b =>
+                {
+                    b.HasOne("PalletPacker.Core.Entities.PalletType", "PalletType")
+                        .WithMany()
+                        .HasForeignKey("PalletTypeCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PalletType");
                 });
 
             modelBuilder.Entity("PalletPacker.Core.Entities.Order", b =>

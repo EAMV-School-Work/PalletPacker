@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PalletPacker.Application.Imports;
+using PalletPacker.Core.Entities;
 
 namespace PalletPacker.Infrastructure.Imports;
 
@@ -101,10 +102,28 @@ public sealed class MockDataJsonLoader
                     $"Element {element.Id} must have a series value.");
             }
 
-            if (string.IsNullOrWhiteSpace(element.PalletType))
+            if (element.AllowedPalletTypes is null ||
+                element.AllowedPalletTypes.Count == 0)
             {
                 throw new InvalidDataException(
-                    $"Element {element.Id} must have a pallet type.");
+                    $"Element {element.Id} must have at least one allowed pallet type.");
+            }
+
+            var palletTypeCodes = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var code in element.AllowedPalletTypes)
+            {
+                if (!PalletTypeCatalog.IsKnown(code))
+                {
+                    throw new InvalidDataException(
+                        $"Element {element.Id} contains unknown pallet type code: {code}");
+                }
+
+                if (!palletTypeCodes.Add(code))
+                {
+                    throw new InvalidDataException(
+                        $"Element {element.Id} contains duplicate pallet type code: {code}");
+                }
             }
         }
 

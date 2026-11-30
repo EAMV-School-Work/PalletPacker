@@ -24,6 +24,7 @@ public sealed class MockDataSynchronizer
         var source = await _jsonLoader.LoadAsync(cancellationToken);
 
         var existingElements = await _dbContext.Elements
+            .Include(element => element.AllowedPalletTypes)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
@@ -41,6 +42,9 @@ public sealed class MockDataSynchronizer
             return false;
         }
 
+        var palletTypesByCode = await _dbContext.PalletTypes
+            .ToDictionaryAsync(type => type.Code, cancellationToken);
+
         var elements = source.Elements
             .Select(item => new Element
             {
@@ -50,7 +54,9 @@ public sealed class MockDataSynchronizer
                 LengthMm = item.LengthMm,
                 WidthMm = item.WidthMm,
                 Series = item.Series,
-                PalletType = item.PalletType,
+                AllowedPalletTypes = item.AllowedPalletTypes
+                    .Select(code => palletTypesByCode[code])
+                    .ToList(),
                 CanRotate = item.CanRotate,
                 MaxOtherElementsOnPallet = item.MaxOtherElementsOnPallet
             })
@@ -108,13 +114,24 @@ public sealed class MockDataSynchronizer
                 return false;
             }
 
+            var sourcePalletTypeCodes = source.AllowedPalletTypes
+                .ToHashSet(StringComparer.Ordinal);
+
+            var existingPalletTypeCodes = existing.AllowedPalletTypes
+                .Select(type => type.Code)
+                .ToHashSet(StringComparer.Ordinal);
+
+            if (!sourcePalletTypeCodes.SetEquals(existingPalletTypeCodes))
+            {
+                return false;
+            }
+
             if (!string.Equals(existing.Id, source.Id, StringComparison.Ordinal) ||
                 existing.WeightKg != source.WeightKg ||
                 existing.HeightMm != source.HeightMm ||
                 existing.LengthMm != source.LengthMm ||
                 existing.WidthMm != source.WidthMm ||
                 !string.Equals(existing.Series, source.Series, StringComparison.Ordinal) ||
-                !string.Equals(existing.PalletType, source.PalletType, StringComparison.Ordinal) ||
                 existing.CanRotate != source.CanRotate ||
                 existing.MaxOtherElementsOnPallet != source.MaxOtherElementsOnPallet)
             {

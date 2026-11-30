@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using PalletPacker.Core.Entities;
 using PalletPacker.Infrastructure.Data;
@@ -47,22 +48,35 @@ public class PalletDefinitionsController : Controller
     [HttpGet]
     public IActionResult Create()
     {
-        return View(new PalletDefinitionFormViewModel());
+        var input = new PalletDefinitionFormViewModel
+        {
+            PalletTypeOptions = GetPalletTypeOptions()
+        };
+
+        return View(input);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(PalletDefinitionFormViewModel input)
     {
+        if (!PalletTypeCatalog.IsKnown(input.PalletTypeCode))
+        {
+            ModelState.AddModelError(
+                nameof(input.PalletTypeCode),
+                "Vælg en gyldig palletype.");
+        }
+
         if (!ModelState.IsValid)
         {
+            input.PalletTypeOptions = GetPalletTypeOptions(input.PalletTypeCode);
             return View(input);
         }
 
         var definition = new PalletDefinition
         {
             Name = input.Name,
-            PalletType = input.PalletType,
+            PalletTypeCode = input.PalletTypeCode,
             LengthMm = input.LengthMm,
             WidthMm = input.WidthMm,
             HeightMm = input.HeightMm,
@@ -70,6 +84,7 @@ public class PalletDefinitionsController : Controller
             MaxWeightKg = input.MaxWeightKg,
             MaxHeightMm = input.MaxHeightMm,
             AllowedOverhangMm = input.AllowedOverhangMm,
+            SelectionWeight = input.SelectionWeight,
             IsActive = input.IsActive,
             IsArchived = false
         };
@@ -96,7 +111,8 @@ public class PalletDefinitionsController : Controller
         {
             Id = definition.Id,
             Name = definition.Name,
-            PalletType = definition.PalletType,
+            PalletTypeCode = definition.PalletTypeCode,
+            PalletTypeOptions = GetPalletTypeOptions(definition.PalletTypeCode),
             LengthMm = definition.LengthMm,
             WidthMm = definition.WidthMm,
             HeightMm = definition.HeightMm,
@@ -104,6 +120,7 @@ public class PalletDefinitionsController : Controller
             MaxWeightKg = definition.MaxWeightKg,
             MaxHeightMm = definition.MaxHeightMm,
             AllowedOverhangMm = definition.AllowedOverhangMm,
+            SelectionWeight = definition.SelectionWeight,
             IsActive = definition.IsActive
         };
 
@@ -119,8 +136,16 @@ public class PalletDefinitionsController : Controller
             return BadRequest();
         }
 
+        if (!PalletTypeCatalog.IsKnown(input.PalletTypeCode))
+        {
+            ModelState.AddModelError(
+                nameof(input.PalletTypeCode),
+                "Vælg en gyldig palletype.");
+        }
+
         if (!ModelState.IsValid)
         {
+            input.PalletTypeOptions = GetPalletTypeOptions(input.PalletTypeCode);
             return View(input);
         }
 
@@ -133,7 +158,7 @@ public class PalletDefinitionsController : Controller
         }
 
         definition.Name = input.Name;
-        definition.PalletType = input.PalletType;
+        definition.PalletTypeCode = input.PalletTypeCode;
         definition.LengthMm = input.LengthMm;
         definition.WidthMm = input.WidthMm;
         definition.HeightMm = input.HeightMm;
@@ -141,6 +166,7 @@ public class PalletDefinitionsController : Controller
         definition.MaxWeightKg = input.MaxWeightKg;
         definition.MaxHeightMm = input.MaxHeightMm;
         definition.AllowedOverhangMm = input.AllowedOverhangMm;
+        definition.SelectionWeight = input.SelectionWeight;
         definition.IsActive = input.IsActive;
 
         await _dbContext.SaveChangesAsync();
@@ -182,5 +208,17 @@ public class PalletDefinitionsController : Controller
         await _dbContext.SaveChangesAsync();
 
         return RedirectToAction(nameof(Index), new { showArchived });
+    }
+
+    private static List<SelectListItem> GetPalletTypeOptions(string? selectedCode = null)
+    {
+        return PalletTypeCatalog.DisplayNames
+            .Select(pair => new SelectListItem
+            {
+                Value = pair.Key,
+                Text = pair.Value,
+                Selected = pair.Key == selectedCode
+            })
+            .ToList();
     }
 }

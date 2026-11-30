@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace PalletPacker.Web.Models.PalletDefinitions;
 
@@ -10,7 +11,9 @@ public class PalletDefinitionFormViewModel
     public string Name { get; set; } = "";
 
     [Required(ErrorMessage = "Angiv en palletype.")]
-    public string PalletType { get; set; } = "";
+    public string PalletTypeCode { get; set; } = "";
+
+    public List<SelectListItem> PalletTypeOptions { get; set; } = [];
 
     [Range(1, int.MaxValue, ErrorMessage = "Målet skal være mindst 1 mm.")]
     public int LengthMm { get; set; }
@@ -36,6 +39,11 @@ public class PalletDefinitionFormViewModel
 
     [Range(0, int.MaxValue, ErrorMessage = "Overmål må ikke være negativt.")]
     public int AllowedOverhangMm { get; set; }
+
+    [Range(typeof(decimal), "0.01", "99999999.99",
+        ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Vægtningen skal være større end 0.")]
+    public decimal SelectionWeight { get; set; } = 1.00m;
 
     public bool IsActive { get; set; }
 }

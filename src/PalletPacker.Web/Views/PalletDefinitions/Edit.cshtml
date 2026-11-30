@@ -22,9 +22,11 @@
     </div>
 
     <div class="mb-3">
-        <label asp-for="PalletType" class="form-label">Palletype</label>
-        <input asp-for="PalletType" class="form-control" />
-        <span asp-validation-for="PalletType" class="text-danger"></span>
+        <label asp-for="PalletTypeCode" class="form-label">Palletype</label>
+        <select asp-for="PalletTypeCode" asp-items="Model.PalletTypeOptions" class="form-select">
+            <option value="">Vælg en palletype</option>
+        </select>
+        <span asp-validation-for="PalletTypeCode" class="text-danger"></span>
     </div>
 
     <div class="row">
@@ -60,6 +62,12 @@
     <div class="mb-3">
         <label asp-for="AllowedOverhangMm" class="form-label">Tilladt overmål (mm)</label>
         <input asp-for="AllowedOverhangMm" type="number" min="0" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="SelectionWeight" class="form-label">Vægtning</label>
+        <input asp-for="SelectionWeight" type="number" min="0.01" step="0.01" class="form-control" />
+        <span asp-validation-for="SelectionWeight" class="text-danger"></span>
     </div>
 
     <div class="form-check mb-3">

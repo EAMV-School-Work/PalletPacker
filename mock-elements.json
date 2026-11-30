@@ -6,7 +6,7 @@
     "lengthMm": 800,
     "widthMm": 40,
     "series": "serie-a",
-    "palletType": "Almindelig",
+    "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
   },
@@ -17,7 +17,7 @@
     "lengthMm": 800,
     "widthMm": 40,
     "series": "serie-a",
-    "palletType": "Almindelig",
+    "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
   }
