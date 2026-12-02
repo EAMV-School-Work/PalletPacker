@@ -1,15 +1,140 @@
-﻿@{
+﻿@model PalletPacker.Web.Models.Home.HomeIndexViewModel
+
+@{
     ViewData["Title"] = "PalletPacker";
 }
 
-<div class="container py-5">
+<div class="container py-3">
     <div class="row justify-content-center">
-        <div class="col-lg-8">
+        <div class="col-12">
             <h1 class="display-5 mb-3">PalletPacker</h1>
-
             <p class="lead mb-4">
                 Planlæg pakning af ordrer på paller.
             </p>
+
+            <section class="card mb-4" aria-labelledby="orders-heading">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-baseline mb-3">
+                        <h2 id="orders-heading" class="h3 mb-0">Aktuelle ordrer</h2>
+                        <span class="text-body-secondary">
+                            @Model.Orders.Count @(Model.Orders.Count == 1 ? "ordre" : "ordrer")
+                        </span>
+                    </div>
+
+                    @if (Model.Orders.Count == 0)
+                    {
+                        <p class="text-body-secondary mb-0">Der er ingen aktuelle ordrer.</p>
+                    }
+                    else
+                    {
+                        <fieldset>
+                            <legend class="visually-hidden">Vælg en ordre</legend>
+                            <div class="order-list list-group">
+                                @for (var index = 0; index < Model.Orders.Count; index++)
+                                {
+                                    var order = Model.Orders[index];
+                                    var inputId = $"order-{index}";
+
+                                    <div class="position-relative">
+                                        <input class="order-option"
+                                               type="radio"
+                                               name="SelectedOrderId"
+                                               id="@inputId"
+                                               value="@order.Id" />
+                                        <label class="list-group-item list-group-item-action order-option-label"
+                                               for="@inputId">
+                                            <span class="d-flex flex-wrap justify-content-between gap-2">
+                                                <strong>@order.Id</strong>
+                                                <span class="text-body-secondary">
+                                                    @order.ElementCount @(order.ElementCount == 1 ? "element" : "elementer")
+                                                    &middot;
+                                                    @order.TotalWeightKg.ToString(
+                                                        "0.##",
+                                                        System.Globalization.CultureInfo.GetCultureInfo("da-DK")) kg
+                                                </span>
+                                            </span>
+                                            @if (!string.IsNullOrWhiteSpace(order.SeriesSummary))
+                                            {
+                                                <span class="d-block small text-body-secondary mt-1">
+                                                    Serie: @order.SeriesSummary
+                                                </span>
+                                            }
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        </fieldset>
+                    }
+                </div>
+            </section>
+
+            <h2 class="h3 mb-3">Optimeringsparametre</h2>
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <section class="card">
+                        <div class="card-body">
+                            <h3 class="h5 card-title mb-3">Mål, vægt og afstand</h3>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxHeightMm" class="form-label">Maks. højde (mm)</label>
+                                    <input id="MaxHeightMm" name="MaxHeightMm" type="number" min="1" step="1" class="form-control" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxLengthMm" class="form-label">Maks. længde (mm)</label>
+                                    <input id="MaxLengthMm" name="MaxLengthMm" type="number" min="1" step="1" class="form-control" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxHeightWidthFactor" class="form-label">Maks. højde-bredde-faktor</label>
+                                    <input id="MaxHeightWidthFactor" name="MaxHeightWidthFactor" type="number" min="0" step="0.01" class="form-control" />
+                                </div>
+                                <div class="col-md-6 mb-3 d-flex align-items-center">
+                                    <div class="form-check form-switch">
+                                        <input id="HeightWidthFactorSingleItem" name="HeightWidthFactorSingleItem" type="checkbox" class="form-check-input" />
+                                        <label for="HeightWidthFactorSingleItem" class="form-check-label">
+                                            Højde-bredde-faktor kun for enkelt element
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxWeightKg" class="form-label">Maks. vægt (kg)</label>
+                                    <input id="MaxWeightKg" name="MaxWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxRotationWeightKg" class="form-label">Tillad at vende op til vægt (kg)</label>
+                                    <input id="MaxRotationWeightKg" name="MaxRotationWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="ExtraSpacingMm" class="form-label">Ekstra afstand mellem elementer (mm)</label>
+                                    <input id="ExtraSpacingMm" name="ExtraSpacingMm" type="number" min="0" step="1" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="col-lg-5">
+                    <section class="card">
+                        <div class="card-body">
+                            <h3 class="h5 card-title mb-3">Stabling og vending</h3>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxLayers" class="form-label">Maks. lag</label>
+                                    <input id="MaxLayers" name="MaxLayers" type="number" min="1" step="1" class="form-control" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaxStackingWeightKg" class="form-label">Tillad stabling op til maks. (kg)</label>
+                                    <input id="MaxStackingWeightKg" name="MaxStackingWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                                </div>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input id="AllowRotationAboveMaxHeight" name="AllowRotationAboveMaxHeight" type="checkbox" class="form-check-input" />
+                                <label for="AllowRotationAboveMaxHeight" class="form-check-label">
+                                    Tillad at vende element over maks. højde
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+                </div>
             </div>
         </div>
     </div>

@@ -46,3 +46,8 @@ button.accept-policy {
   white-space: nowrap;
   line-height: 60px;
 }
+
+.dimensions-column  {
+    width: 11rem;
+    white-space: nowrap;
+}
