@@ -1,13 +1,13 @@
 ﻿@model PalletPacker.Web.Models.Home.HomeIndexViewModel
 
 @{
-    ViewData["Title"] = "PalletPacker";
+    ViewData["Title"] = "Palleoptimering";
 }
 
 <div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-12">
-            <h1 class="display-5 mb-3">PalletPacker</h1>
+            <h1 class="display-5 mb-3">Palleoptimering</h1>
             <p class="lead mb-4">
                 Planlæg pakning af ordrer på paller.
             </p>
@@ -68,74 +68,93 @@
                 </div>
             </section>
 
-            <h2 class="h3 mb-3">Optimeringsparametre</h2>
-            <div class="row g-3">
-                <div class="col-lg-7">
-                    <section class="card">
-                        <div class="card-body">
-                            <h3 class="h5 card-title mb-3">Mål, vægt og afstand</h3>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxHeightMm" class="form-label">Maks. højde (mm)</label>
-                                    <input id="MaxHeightMm" name="MaxHeightMm" type="number" min="1" step="1" class="form-control" />
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxLengthMm" class="form-label">Maks. længde (mm)</label>
-                                    <input id="MaxLengthMm" name="MaxLengthMm" type="number" min="1" step="1" class="form-control" />
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxHeightWidthFactor" class="form-label">Maks. højde-bredde-faktor</label>
-                                    <input id="MaxHeightWidthFactor" name="MaxHeightWidthFactor" type="number" min="0" step="0.01" class="form-control" />
-                                </div>
-                                <div class="col-md-6 mb-3 d-flex align-items-center">
-                                    <div class="form-check form-switch">
-                                        <input id="HeightWidthFactorSingleItem" name="HeightWidthFactorSingleItem" type="checkbox" class="form-check-input" />
-                                        <label for="HeightWidthFactorSingleItem" class="form-check-label">
-                                            Højde-bredde-faktor kun for enkelt element
-                                        </label>
-                                    </div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxWeightKg" class="form-label">Maks. vægt (kg)</label>
-                                    <input id="MaxWeightKg" name="MaxWeightKg" type="number" min="0" step="0.01" class="form-control" />
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxRotationWeightKg" class="form-label">Tillad at vende op til vægt (kg)</label>
-                                    <input id="MaxRotationWeightKg" name="MaxRotationWeightKg" type="number" min="0" step="0.01" class="form-control" />
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="ExtraSpacingMm" class="form-label">Ekstra afstand mellem elementer (mm)</label>
-                                    <input id="ExtraSpacingMm" name="ExtraSpacingMm" type="number" min="0" step="1" class="form-control" />
-                                </div>
+            <section class="card mt-4" aria-labelledby="settings-heading">
+                <div class="card-body">
+                    <h2 id="settings-heading" class="h3 mb-3">Optimeringsindstillinger</h2>
+                    <p class="text-body-secondary">
+                        Indstillingerne beskriver de regler, algoritmen skal bruge ved pakning.
+                    </p>
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <h3 class="h5 mb-0">Transportgrænser for den pakkede palle</h3>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxPackedPalletHeightMm" class="form-label">Maks. samlet pallehøjde (mm)</label>
+                            <input asp-for="Settings.MaxPackedPalletHeightMm" type="number" min="1" step="1" class="form-control" />
+                            <div class="form-text">Den samlede højde inklusive pallen.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxPackedPalletLengthMm" class="form-label">Maks. samlet pallelængde (mm)</label>
+                            <input asp-for="Settings.MaxPackedPalletLengthMm" type="number" min="1" step="1" class="form-control" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxPackedPalletWeightKg" class="form-label">Maks. samlet pallevægt (kg)</label>
+                            <input asp-for="Settings.MaxPackedPalletWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                            <div class="form-text">Den samlede vægt inklusive pallens egenvægt.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MinElementSpacingMm" class="form-label">Min. afstand mellem elementer (mm)</label>
+                            <input asp-for="Settings.MinElementSpacingMm" type="number" min="0" step="1" class="form-control" />
+                        </div>
+
+                        <div class="col-12 mt-4">
+                            <h3 class="h5 mb-0">Stabling og orientering</h3>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxLayers" class="form-label">Maks. antal lag</label>
+                            <input asp-for="Settings.MaxLayers" type="number" min="1" step="1" class="form-control" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxStackingHeightMm" class="form-label">Maks. stablingshøjde (mm)</label>
+                            <input asp-for="Settings.MaxStackingHeightMm" type="number" min="1" step="1" class="form-control" />
+                            <div class="form-text">Begrænser stakken oven på pallen; den samlede pallehøjde begrænses separat ovenfor.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxStackWeightPercentOfElementOwnWeight" class="form-label">
+                                Maks. vægt oven på et element (% af elementets egenvægt)
+                            </label>
+                            <input asp-for="Settings.MaxStackWeightPercentOfElementOwnWeight" type="number" min="0" step="0.01" class="form-control" />
+                            <div class="form-text">
+                                Eksempel: 100 % betyder, at den samlede vægt oven på elementet højst må svare til dets egenvægt.
                             </div>
                         </div>
-                    </section>
-                </div>
 
-                <div class="col-lg-5">
-                    <section class="card">
-                        <div class="card-body">
-                            <h3 class="h5 card-title mb-3">Stabling og vending</h3>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxLayers" class="form-label">Maks. lag</label>
-                                    <input id="MaxLayers" name="MaxLayers" type="number" min="1" step="1" class="form-control" />
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="MaxStackingWeightKg" class="form-label">Tillad stabling op til maks. (kg)</label>
-                                    <input id="MaxStackingWeightKg" name="MaxStackingWeightKg" type="number" min="0" step="0.01" class="form-control" />
-                                </div>
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxHeightWidthFactor" class="form-label">Maksimal højde/bredde faktor</label>
+                            <input asp-for="Settings.MaxHeightWidthFactor" type="number" min="0.01" step="0.01" class="form-control" />
+                            <div class="form-text">
+                                Den samlede pallehøjde må højst være denne faktor ganget med pallebredden. Eksempel: 1,5 betyder højst 1,5 gange pallebredden.
                             </div>
-                            <div class="form-check form-switch mb-3">
-                                <input id="AllowRotationAboveMaxHeight" name="AllowRotationAboveMaxHeight" type="checkbox" class="form-check-input" />
-                                <label for="AllowRotationAboveMaxHeight" class="form-check-label">
-                                    Tillad at vende element over maks. højde
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxRotationWeightKg" class="form-label">Maks. elementvægt for X-rotation (kg)</label>
+                            <input asp-for="Settings.MaxRotationWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input asp-for="Settings.AllowRotationAboveMaxHeight" class="form-check-input" />
+                                <label asp-for="Settings.AllowRotationAboveMaxHeight" class="form-check-label">
+                                    Tillad X-rotation, når elementet overstiger palledefinitionens maksimale højde
                                 </label>
                             </div>
                         </div>
-                    </section>
+                    </div>
+
+                    <div class="alert alert-info mt-4 mb-0" role="note">
+                        Z-rotation, hvor et element lægges ned, er forbeholdt elementer, der placeres alene på en palle.
+                    </div>
                 </div>
-            </div>
+            </section>
         </div>
     </div>
 </div>

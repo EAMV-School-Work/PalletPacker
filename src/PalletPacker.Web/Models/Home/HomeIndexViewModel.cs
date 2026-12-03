@@ -4,6 +4,8 @@ public sealed class HomeIndexViewModel
 {
     public IReadOnlyList<OrderSelectionViewModel> Orders { get; init; } =
         Array.Empty<OrderSelectionViewModel>();
+
+    public OptimizationSettingsViewModel Settings { get; init; } = new();
 }
 
 public sealed class OrderSelectionViewModel
