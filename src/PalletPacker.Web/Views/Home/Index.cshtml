@@ -1,4 +1,4 @@
-﻿@model PalletPacker.Web.Models.Home.HomeIndexViewModel
+@model PalletPacker.Web.Models.Home.HomeIndexViewModel
 
 @{
     ViewData["Title"] = "Palleoptimering";
@@ -115,6 +115,12 @@
                             <label asp-for="Settings.MaxStackingHeightMm" class="form-label">Maks. stablingshøjde (mm)</label>
                             <input asp-for="Settings.MaxStackingHeightMm" type="number" min="1" step="1" class="form-control" />
                             <div class="form-text">Begrænser stakken oven på pallen; den samlede pallehøjde begrænses separat ovenfor.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxStackedElementWeightKg" class="form-label">Maks. vægt for stablet element (kg)</label>
+                            <input asp-for="Settings.MaxStackedElementWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                            <div class="form-text">Elementer, der vejer mere end grænsen, må ikke placeres oven på andre elementer.</div>
                         </div>
 
                         <div class="col-md-6">

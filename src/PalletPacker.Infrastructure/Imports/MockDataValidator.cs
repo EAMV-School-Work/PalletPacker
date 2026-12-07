@@ -54,6 +54,11 @@ public static class MockDataValidator
                 throw new InvalidDataException($"Element {element.Id} must have a series value.");
             }
 
+            if (element.Mark?.Length > 100)
+            {
+                throw new InvalidDataException($"Element {element.Id} has a mark longer than 100 characters.");
+            }
+
             if (element.AllowedPalletTypes is null || element.AllowedPalletTypes.Count == 0)
             {
                 throw new InvalidDataException(

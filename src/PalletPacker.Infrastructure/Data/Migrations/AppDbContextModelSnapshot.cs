@@ -54,6 +54,10 @@ namespace PalletPacker.Infrastructure.Data.Migrations
                     b.Property<int>("LengthMm")
                         .HasColumnType("int");
 
+                    b.Property<string>("Mark")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("MaxOtherElementsOnPallet")
                         .HasColumnType("int");
 

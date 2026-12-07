@@ -38,6 +38,7 @@ public class AppDbContext : DbContext
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.WeightKg).HasPrecision(10, 2);
+            entity.Property(e => e.Mark).HasMaxLength(100);
             entity.HasMany(e => e.AllowedPalletTypes)
                 .WithMany()
                 .UsingEntity<Dictionary<string, object>>(
