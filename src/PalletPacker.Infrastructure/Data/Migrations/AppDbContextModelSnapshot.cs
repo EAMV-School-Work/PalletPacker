@@ -65,10 +65,6 @@ namespace PalletPacker.Infrastructure.Data.Migrations
                     b.Property<string>("OrderId")
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<string>("Series")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<decimal>("WeightKg")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");

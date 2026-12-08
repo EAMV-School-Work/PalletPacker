@@ -89,7 +89,6 @@ public sealed class MockDataSynchronizer
             HeightMm = item.HeightMm,
             LengthMm = item.LengthMm,
             WidthMm = item.WidthMm,
-            Series = item.Series,
             Mark = item.Mark,
             AllowedPalletTypes = item.AllowedPalletTypes.Select(code => palletTypesByCode[code]).ToList(),
             CanRotate = item.CanRotate,
@@ -198,7 +197,6 @@ public sealed class MockDataSynchronizer
                existing.HeightMm == source.HeightMm &&
                existing.LengthMm == source.LengthMm &&
                existing.WidthMm == source.WidthMm &&
-               string.Equals(existing.Series, source.Series, StringComparison.Ordinal) &&
                string.Equals(existing.Mark, source.Mark, StringComparison.Ordinal) &&
                existing.CanRotate == source.CanRotate &&
                existing.MaxOtherElementsOnPallet == source.MaxOtherElementsOnPallet &&

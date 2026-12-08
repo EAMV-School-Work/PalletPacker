@@ -49,11 +49,6 @@ public static class MockDataValidator
                     $"Element {element.Id} cannot have a negative maximum number of other elements.");
             }
 
-            if (string.IsNullOrWhiteSpace(element.Series))
-            {
-                throw new InvalidDataException($"Element {element.Id} must have a series value.");
-            }
-
             if (element.Mark?.Length > 100)
             {
                 throw new InvalidDataException($"Element {element.Id} has a mark longer than 100 characters.");

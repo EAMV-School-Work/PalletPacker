@@ -10,11 +10,11 @@ namespace PalletPacker.Tests;
 public class HomeControllerTests
 {
     [Fact]
-    public async Task Index_ReturnsOrdersSortedWithCorrectSummaries()
+    public async Task Index_ReturnsOrdersSortedWithElementCountsAndWeights()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         database.Context.Orders.AddRange(
-            new Order { Id = "order-b", Elements = [Element("b-1", 10m, "series-b"), Element("b-2", 20m, "series-a"), Element("b-3", 5m, "series-a")] },
+            new Order { Id = "order-b", Elements = [Element("b-1", 10m), Element("b-2", 20m), Element("b-3", 5m)] },
             new Order { Id = "order-a" });
         await database.Context.SaveChangesAsync();
 
@@ -26,12 +26,10 @@ public class HomeControllerTests
         var emptyOrder = model.Orders[0];
         Assert.Equal(0, emptyOrder.ElementCount);
         Assert.Equal(0m, emptyOrder.TotalWeightKg);
-        Assert.Equal("", emptyOrder.SeriesSummary);
 
         var populatedOrder = model.Orders[1];
         Assert.Equal(3, populatedOrder.ElementCount);
         Assert.Equal(35m, populatedOrder.TotalWeightKg);
-        Assert.Equal("series-a, series-b", populatedOrder.SeriesSummary);
         Assert.NotNull(model.Settings);
     }
 
@@ -68,7 +66,6 @@ public class HomeControllerTests
                     HeightMm = 300,
                     LengthMm = 400,
                     WidthMm = 50,
-                    Series = "test",
                     CanRotate = true,
                     MaxOtherElementsOnPallet = 0,
                     AllowedPalletTypes = [wood]
@@ -123,7 +120,6 @@ public class HomeControllerTests
             HeightMm = height,
             LengthMm = length,
             WidthMm = thickness,
-            Series = "test",
             CanRotate = true,
             MaxOtherElementsOnPallet = 1,
             AllowedPalletTypes = [wood]
@@ -131,7 +127,7 @@ public class HomeControllerTests
 
         Element SteelElement(string id)
         {
-            var element = Element(id, 10m, "test");
+            var element = Element(id, 10m);
             element.Mark = "M-1";
             element.MaxOtherElementsOnPallet = 1;
             element.AllowedPalletTypes = [steel];
@@ -184,7 +180,7 @@ public class HomeControllerTests
         Assert.Contains("standard stålpalle", unpacked.Reason);
     }
 
-    private static Element Element(string id, decimal weightKg, string series)
+    private static Element Element(string id, decimal weightKg)
     {
         return new Element
         {
@@ -193,7 +189,6 @@ public class HomeControllerTests
             HeightMm = 100,
             LengthMm = 100,
             WidthMm = 100,
-            Series = series,
             CanRotate = true,
             MaxOtherElementsOnPallet = 0
         };

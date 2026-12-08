@@ -100,17 +100,6 @@ public class MockDataValidatorTests
                 []));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void Validate_RejectsMissingSeries(string series)
-    {
-        Assert.Throws<InvalidDataException>(() =>
-            MockDataValidator.Validate(
-                [TestDataFactory.ElementImport(series: series)],
-                []));
-    }
-
     [Fact]
     public void Validate_RejectsElementWithoutAllowedPalletTypes()
     {

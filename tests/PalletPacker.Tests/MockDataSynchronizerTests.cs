@@ -200,7 +200,6 @@ public class MockDataSynchronizerTests
             HeightMm = 100,
             LengthMm = 100,
             WidthMm = 100,
-            Series = "series-1",
             CanRotate = true,
             MaxOtherElementsOnPallet = 0,
             AllowedPalletTypes = [palletType]

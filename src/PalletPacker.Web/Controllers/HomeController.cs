@@ -147,13 +147,7 @@ public class HomeController : Controller
             {
                 Id = order.Id,
                 ElementCount = order.Elements.Count,
-                TotalWeightKg = order.Elements.Sum(element => element.WeightKg),
-                SeriesSummary = string.Join(
-                    ", ",
-                    order.Elements
-                        .Select(element => element.Series)
-                        .Distinct()
-                        .OrderBy(series => series))
+                TotalWeightKg = order.Elements.Sum(element => element.WeightKg)
             }).ToArray(),
             SelectedOrderId = selectedOrderId,
             Settings = settings ?? new OptimizationSettingsViewModel(),

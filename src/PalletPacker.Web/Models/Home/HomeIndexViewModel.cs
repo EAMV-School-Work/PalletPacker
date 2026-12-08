@@ -17,7 +17,6 @@ public sealed class OrderSelectionViewModel
     public required string Id { get; init; }
     public int ElementCount { get; init; }
     public decimal TotalWeightKg { get; init; }
-    public required string SeriesSummary { get; init; }
 }
 
 public sealed class GeneratePackingPlanViewModel
