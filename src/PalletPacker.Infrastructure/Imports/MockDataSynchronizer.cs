@@ -10,166 +10,199 @@ public sealed class MockDataSynchronizer
     private readonly AppDbContext _dbContext;
     private readonly MockDataJsonLoader _jsonLoader;
 
-    public MockDataSynchronizer(
-        AppDbContext dbContext,
-        MockDataJsonLoader jsonLoader)
+    public MockDataSynchronizer(AppDbContext dbContext, MockDataJsonLoader jsonLoader)
     {
         _dbContext = dbContext;
         _jsonLoader = jsonLoader;
     }
 
-    public async Task<bool> SynchronizeAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<bool> SynchronizeAsync(CancellationToken cancellationToken = default)
     {
         var source = await _jsonLoader.LoadAsync(cancellationToken);
-
         var existingElements = await _dbContext.Elements
             .Include(element => element.AllowedPalletTypes)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
-
         var existingOrders = await _dbContext.Orders
             .Include(order => order.Elements)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        if (Matches(
-                source.Elements,
-                source.Orders,
-                existingElements,
-                existingOrders))
+        var sourceElementsById = source.Elements.ToDictionary(element => element.Id, StringComparer.OrdinalIgnoreCase);
+        var existingElementsById = existingElements.ToDictionary(element => element.Id, StringComparer.OrdinalIgnoreCase);
+        var sourceOrderByElementId = source.Orders
+            .SelectMany(order => order.ElementIds.Select(elementId => (ElementId: elementId, OrderId: order.Id)))
+            .ToDictionary(pair => pair.ElementId, pair => pair.OrderId, StringComparer.OrdinalIgnoreCase);
+        var existingOrderByElementId = existingOrders
+            .SelectMany(order => order.Elements.Select(element => (ElementId: element.Id, OrderId: order.Id)))
+            .ToDictionary(pair => pair.ElementId, pair => pair.OrderId, StringComparer.OrdinalIgnoreCase);
+
+        var affectedOrderIds = FindAffectedOrders(
+            source.Orders,
+            existingOrders,
+            sourceOrderByElementId,
+            existingOrderByElementId,
+            sourceElementsById,
+            existingElementsById);
+        var changedElementIds = FindChangedElementIds(
+            sourceOrderByElementId,
+            existingOrderByElementId,
+            sourceElementsById,
+            existingElementsById);
+
+        if (affectedOrderIds.Count == 0 && changedElementIds.Count == 0)
         {
             return false;
         }
 
-        var palletTypesByCode = await _dbContext.PalletTypes
-            .ToDictionaryAsync(type => type.Code, cancellationToken);
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        var elements = source.Elements
-            .Select(item => new Element
-            {
-                Id = item.Id,
-                WeightKg = item.WeightKg,
-                HeightMm = item.HeightMm,
-                LengthMm = item.LengthMm,
-                WidthMm = item.WidthMm,
-                Series = item.Series,
-                Mark = item.Mark,
-                AllowedPalletTypes = item.AllowedPalletTypes
-                    .Select(code => palletTypesByCode[code])
-                    .ToList(),
-                CanRotate = item.CanRotate,
-                MaxOtherElementsOnPallet = item.MaxOtherElementsOnPallet
-            })
-            .ToList();
+        if (affectedOrderIds.Count > 0)
+        {
+            await _dbContext.PackingPlans
+                .Where(plan => affectedOrderIds.Contains(plan.OrderId))
+                .ExecuteDeleteAsync(cancellationToken);
+            await _dbContext.Elements
+                .Where(element => affectedOrderIds.Contains(EF.Property<string?>(element, "OrderId")!))
+                .ExecuteDeleteAsync(cancellationToken);
+            await _dbContext.Orders
+                .Where(order => affectedOrderIds.Contains(order.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
 
-        var elementsById = elements.ToDictionary(
-            element => element.Id,
-            StringComparer.OrdinalIgnoreCase);
+        if (changedElementIds.Count > 0)
+        {
+            await _dbContext.Elements
+                .Where(element => changedElementIds.Contains(element.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
 
-        var orders = source.Orders
+        // ExecuteDelete bypasses EF's change tracker. Detach any existing instances before
+        // reinserting the same IDs (for example during tests or other in-process sync calls).
+        _dbContext.ChangeTracker.Clear();
+
+        var palletTypesByCode = await _dbContext.PalletTypes.ToDictionaryAsync(type => type.Code, cancellationToken);
+        var elements = source.Elements.Select(item => new Element
+        {
+            Id = item.Id,
+            WeightKg = item.WeightKg,
+            HeightMm = item.HeightMm,
+            LengthMm = item.LengthMm,
+            WidthMm = item.WidthMm,
+            Series = item.Series,
+            Mark = item.Mark,
+            AllowedPalletTypes = item.AllowedPalletTypes.Select(code => palletTypesByCode[code]).ToList(),
+            CanRotate = item.CanRotate,
+            MaxOtherElementsOnPallet = item.MaxOtherElementsOnPallet
+        }).ToDictionary(element => element.Id, StringComparer.OrdinalIgnoreCase);
+
+        var replacementOrders = source.Orders
+            .Where(order => affectedOrderIds.Contains(order.Id))
             .Select(item => new Order
             {
                 Id = item.Id,
-                Elements = item.ElementIds
-                    .Select(elementId => elementsById[elementId])
-                    .ToList()
+                Elements = item.ElementIds.Select(elementId => elements[elementId]).ToList()
             })
-            .ToList();
+            .ToArray();
+        var replacementOrphanElements = source.Elements
+            .Where(element => changedElementIds.Contains(element.Id) && !sourceOrderByElementId.ContainsKey(element.Id))
+            .Select(element => elements[element.Id])
+            .ToArray();
 
-        await using var transaction =
-            await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-        await _dbContext.Elements.ExecuteDeleteAsync(cancellationToken);
-        await _dbContext.Orders.ExecuteDeleteAsync(cancellationToken);
-
-        _dbContext.Elements.AddRange(elements);
-        _dbContext.Orders.AddRange(orders);
-
+        _dbContext.Orders.AddRange(replacementOrders);
+        _dbContext.Elements.AddRange(replacementOrphanElements);
         await _dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
         return true;
     }
 
-    private static bool Matches(
-        List<ElementImportDto> sourceElements,
-        List<OrderImportDto> sourceOrders,
-        List<Element> existingElements,
-        List<Order> existingOrders)
+    private static HashSet<string> FindAffectedOrders(
+        IReadOnlyCollection<OrderImportDto> sourceOrders,
+        IReadOnlyCollection<Order> existingOrders,
+        IReadOnlyDictionary<string, string> sourceOrderByElementId,
+        IReadOnlyDictionary<string, string> existingOrderByElementId,
+        IReadOnlyDictionary<string, ElementImportDto> sourceElementsById,
+        IReadOnlyDictionary<string, Element> existingElementsById)
     {
-        if (sourceElements.Count != existingElements.Count ||
-            sourceOrders.Count != existingOrders.Count)
-        {
-            return false;
-        }
+        var affected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sourceOrdersById = sourceOrders.ToDictionary(order => order.Id, StringComparer.OrdinalIgnoreCase);
+        var existingOrdersById = existingOrders.ToDictionary(order => order.Id, StringComparer.OrdinalIgnoreCase);
 
-        var elementsById = existingElements.ToDictionary(
-            element => element.Id,
-            StringComparer.OrdinalIgnoreCase);
-
-        foreach (var source in sourceElements)
+        foreach (var orderId in sourceOrdersById.Keys.Union(existingOrdersById.Keys, StringComparer.OrdinalIgnoreCase))
         {
-            if (!elementsById.TryGetValue(source.Id, out var existing))
+            if (!sourceOrdersById.TryGetValue(orderId, out var sourceOrder) ||
+                !existingOrdersById.TryGetValue(orderId, out var existingOrder))
             {
-                return false;
+                affected.Add(orderId);
+                continue;
             }
 
-            var sourcePalletTypeCodes = source.AllowedPalletTypes
-                .ToHashSet(StringComparer.Ordinal);
-
-            var existingPalletTypeCodes = existing.AllowedPalletTypes
-                .Select(type => type.Code)
-                .ToHashSet(StringComparer.Ordinal);
-
-            if (!sourcePalletTypeCodes.SetEquals(existingPalletTypeCodes))
+            var sourceIds = sourceOrder.ElementIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var existingIds = existingOrder.Elements.Select(element => element.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!sourceIds.SetEquals(existingIds) || !string.Equals(sourceOrder.Id, existingOrder.Id, StringComparison.Ordinal))
             {
-                return false;
-            }
-
-            if (!string.Equals(existing.Id, source.Id, StringComparison.Ordinal) ||
-                existing.WeightKg != source.WeightKg ||
-                existing.HeightMm != source.HeightMm ||
-                existing.LengthMm != source.LengthMm ||
-                existing.WidthMm != source.WidthMm ||
-                !string.Equals(existing.Series, source.Series, StringComparison.Ordinal) ||
-                !string.Equals(existing.Mark, source.Mark, StringComparison.Ordinal) ||
-                existing.CanRotate != source.CanRotate ||
-                existing.MaxOtherElementsOnPallet != source.MaxOtherElementsOnPallet)
-            {
-                return false;
+                affected.Add(sourceOrder.Id);
             }
         }
 
-        var ordersById = existingOrders.ToDictionary(
-            order => order.Id,
-            StringComparer.OrdinalIgnoreCase);
-
-        foreach (var source in sourceOrders)
+        foreach (var elementId in sourceElementsById.Keys.Union(existingElementsById.Keys, StringComparer.OrdinalIgnoreCase))
         {
-            if (!ordersById.TryGetValue(source.Id, out var existing))
+            sourceElementsById.TryGetValue(elementId, out var sourceElement);
+            existingElementsById.TryGetValue(elementId, out var existingElement);
+            sourceOrderByElementId.TryGetValue(elementId, out var sourceOwner);
+            existingOrderByElementId.TryGetValue(elementId, out var existingOwner);
+
+            var matchingOwnership = string.Equals(sourceOwner, existingOwner, StringComparison.OrdinalIgnoreCase);
+            var matchingElement = sourceElement is not null && existingElement is not null && ElementsMatch(sourceElement, existingElement);
+            if (matchingOwnership && matchingElement)
             {
-                return false;
+                continue;
             }
 
-            if (!string.Equals(existing.Id, source.Id, StringComparison.Ordinal))
+            if (existingOwner is not null) affected.Add(existingOwner);
+            if (sourceOwner is not null) affected.Add(sourceOwner);
+        }
+
+        return affected;
+    }
+
+    private static HashSet<string> FindChangedElementIds(
+        IReadOnlyDictionary<string, string> sourceOrderByElementId,
+        IReadOnlyDictionary<string, string> existingOrderByElementId,
+        IReadOnlyDictionary<string, ElementImportDto> sourceElementsById,
+        IReadOnlyDictionary<string, Element> existingElementsById)
+    {
+        var changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var elementId in sourceElementsById.Keys.Union(existingElementsById.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            sourceElementsById.TryGetValue(elementId, out var sourceElement);
+            existingElementsById.TryGetValue(elementId, out var existingElement);
+            sourceOrderByElementId.TryGetValue(elementId, out var sourceOwner);
+            existingOrderByElementId.TryGetValue(elementId, out var existingOwner);
+
+            var matchingOwnership = string.Equals(sourceOwner, existingOwner, StringComparison.OrdinalIgnoreCase);
+            var matchingElement = sourceElement is not null && existingElement is not null && ElementsMatch(sourceElement, existingElement);
+            if (!matchingOwnership || !matchingElement)
             {
-                return false;
-            }
-
-            var sourceElementIds = source.ElementIds.ToHashSet(
-                StringComparer.OrdinalIgnoreCase);
-
-            var existingElementIds = existing.Elements
-                .Select(element => element.Id)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            if (!sourceElementIds.SetEquals(existingElementIds))
-            {
-                return false;
+                changed.Add(elementId);
             }
         }
 
-        return true;
+        return changed;
+    }
+
+    private static bool ElementsMatch(ElementImportDto source, Element existing)
+    {
+        return string.Equals(existing.Id, source.Id, StringComparison.Ordinal) &&
+               existing.WeightKg == source.WeightKg &&
+               existing.HeightMm == source.HeightMm &&
+               existing.LengthMm == source.LengthMm &&
+               existing.WidthMm == source.WidthMm &&
+               string.Equals(existing.Series, source.Series, StringComparison.Ordinal) &&
+               string.Equals(existing.Mark, source.Mark, StringComparison.Ordinal) &&
+               existing.CanRotate == source.CanRotate &&
+               existing.MaxOtherElementsOnPallet == source.MaxOtherElementsOnPallet &&
+               source.AllowedPalletTypes.ToHashSet(StringComparer.Ordinal).SetEquals(
+                   existing.AllowedPalletTypes.Select(type => type.Code));
     }
 }

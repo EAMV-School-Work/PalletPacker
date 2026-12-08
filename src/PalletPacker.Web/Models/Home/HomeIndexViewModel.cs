@@ -8,6 +8,8 @@ public sealed class HomeIndexViewModel
     public OptimizationSettingsViewModel Settings { get; init; } = new();
     public string? SelectedOrderId { get; init; }
     public OrderPackingPlanResultViewModel? GenerationResult { get; init; }
+    public int? PackingPlanId { get; init; }
+    public DateTime? PackingPlanCreatedAt { get; init; }
 }
 
 public sealed class OrderSelectionViewModel

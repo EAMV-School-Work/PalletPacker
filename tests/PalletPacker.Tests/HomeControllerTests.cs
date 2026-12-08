@@ -77,14 +77,19 @@ public class HomeControllerTests
         });
         await database.Context.SaveChangesAsync();
 
-        var result = await new HomeController(database.Context, new OrderPackingPlanGenerator())
+        var controller = new HomeController(database.Context, new OrderPackingPlanGenerator());
+        var result = await controller
             .Generate(new GeneratePackingPlanViewModel
             {
                 SelectedOrderId = "order-to-pack",
                 Settings = new OptimizationSettingsViewModel()
             });
 
-        var model = Assert.IsType<HomeIndexViewModel>(Assert.IsType<ViewResult>(result).Model);
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(HomeController.PackingPlan), redirect.ActionName);
+        var planId = Assert.IsType<int>(redirect.RouteValues!["id"]);
+        var model = Assert.IsType<HomeIndexViewModel>(
+            Assert.IsType<ViewResult>(await controller.PackingPlan(planId)).Model);
         Assert.NotNull(model.GenerationResult);
         Assert.True(model.GenerationResult.IsComplete);
         Assert.Single(model.GenerationResult.Pallets);
@@ -146,13 +151,17 @@ public class HomeControllerTests
         });
         await database.Context.SaveChangesAsync();
 
-        var result = await new HomeController(database.Context, new OrderPackingPlanGenerator())
+        var controller = new HomeController(database.Context, new OrderPackingPlanGenerator());
+        var result = await controller
             .Generate(new GeneratePackingPlanViewModel
             {
                 SelectedOrderId = "packing-instructions",
                 Settings = new OptimizationSettingsViewModel { MinElementSpacingMm = 900 }
             });
-        var model = Assert.IsType<HomeIndexViewModel>(Assert.IsType<ViewResult>(result).Model);
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        var planId = Assert.IsType<int>(redirect.RouteValues!["id"]);
+        var model = Assert.IsType<HomeIndexViewModel>(
+            Assert.IsType<ViewResult>(await controller.PackingPlan(planId)).Model);
         var plan = Assert.IsType<OrderPackingPlanResultViewModel>(model.GenerationResult);
 
         Assert.False(plan.IsComplete);

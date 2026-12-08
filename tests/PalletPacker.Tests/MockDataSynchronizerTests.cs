@@ -79,6 +79,62 @@ public class MockDataSynchronizerTests
     }
 
     [Fact]
+    public async Task SynchronizeAsync_DeletesPlansOnlyForOrdersWhoseSourceDataChanged()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        using var directory = new TemporaryDataDirectory();
+        await SeedOrderAsync(database.Context, "order-001", "element-001");
+        await SeedOrderAsync(database.Context, "order-002", "element-002");
+        database.Context.PackingPlans.AddRange(
+            new PackingPlan
+            {
+                OrderId = "order-001",
+                CreatedAt = DateTime.UtcNow,
+                IsComplete = true,
+                MaxTotalStackedElementOverhangPercent = 5m
+            },
+            new PackingPlan
+            {
+                OrderId = "order-002",
+                CreatedAt = DateTime.UtcNow,
+                IsComplete = true,
+                MaxTotalStackedElementOverhangPercent = 5m
+            });
+        await database.Context.SaveChangesAsync();
+
+        await WriteInputAsync(
+            directory,
+            [
+                TestDataFactory.ElementImport(id: "element-001", weightKg: 26m),
+                TestDataFactory.ElementImport(id: "element-002")
+            ],
+            [
+                TestDataFactory.OrderImport("order-001", ["element-001"]),
+                TestDataFactory.OrderImport("order-002", ["element-002"])
+            ]);
+
+        var synchronizer = new MockDataSynchronizer(
+            database.Context,
+            new MockDataJsonLoader(directory.Path));
+
+        var wasUpdated = await synchronizer.SynchronizeAsync();
+
+        database.Context.ChangeTracker.Clear();
+        Assert.True(wasUpdated);
+        Assert.Equal(
+            ["order-002"],
+            await database.Context.PackingPlans.Select(plan => plan.OrderId).ToListAsync());
+        Assert.Equal(26m, await database.Context.Elements
+            .Where(element => element.Id == "element-001")
+            .Select(element => element.WeightKg)
+            .SingleAsync());
+        Assert.Equal(25m, await database.Context.Elements
+            .Where(element => element.Id == "element-002")
+            .Select(element => element.WeightKg)
+            .SingleAsync());
+    }
+
+    [Fact]
     public async Task SynchronizeAsync_RollsBackIfReplacementSaveFails()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

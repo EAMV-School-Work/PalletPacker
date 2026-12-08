@@ -5,6 +5,58 @@ namespace PalletPacker.Web.Models.Home;
 
 internal static class PackingPlanResultMapper
 {
+    public static OrderPackingPlanResultViewModel Map(PackingPlan plan)
+    {
+        var pallets = plan.Pallets
+            .OrderBy(pallet => pallet.SequenceNumber)
+            .Select(pallet => MapPallet(new PackedPalletPlan(
+                pallet.SequenceNumber,
+                pallet.PalletDefinitionId,
+                pallet.PalletDefinitionName,
+                pallet.PalletTypeCode,
+                Enum.Parse<PalletPlacementDirection>(pallet.PlacementDirectionCode),
+                pallet.TotalHeightMm,
+                pallet.TotalWeightKg,
+                pallet.Elements
+                    .Where(element => element.PlacementStatusCode == "Automatic")
+                    .OrderBy(element => element.ColumnIndex)
+                    .ThenBy(element => element.Ymm)
+                    .Select(element => new PackedElementPlacement(
+                        element.ElementId,
+                        element.Xmm!.Value,
+                        element.Ymm!.Value,
+                        element.Zmm!.Value,
+                        element.PlacementDirectionCode!,
+                        element.IsTurned!.Value,
+                        element.IsLaidDown!.Value)
+                    {
+                        ColumnIndex = element.ColumnIndex!.Value,
+                        LengthMm = element.LengthMm!.Value,
+                        WidthMm = element.WidthMm!.Value,
+                        HeightMm = element.HeightMm!.Value
+                    })
+                    .ToArray())
+            {
+                RequiresManualPlacement = pallet.RequiresManualPlacement,
+                ManualElementIds = pallet.Elements
+                    .Where(element => element.PlacementStatusCode == "Manual")
+                    .Select(element => element.ElementId)
+                    .OrderBy(id => id, StringComparer.Ordinal)
+                    .ToArray()
+            }))
+            .ToArray();
+
+        var unpackedGroups = plan.UnpackedElements
+            .GroupBy(element => (element.Mark, SingleElementId: element.Mark is null ? element.ElementId : null))
+            .Select(group => new UnpackedGroupResultViewModel(
+                group.Key.Mark,
+                group.Select(element => element.ElementId).OrderBy(id => id, StringComparer.Ordinal).ToArray(),
+                group.First().Reason))
+            .ToArray();
+
+        return new OrderPackingPlanResultViewModel(plan.OrderId, pallets, unpackedGroups);
+    }
+
     public static OrderPackingPlanResultViewModel Map(
         OrderPackingPlanResult result,
         IEnumerable<Element> orderElements)
