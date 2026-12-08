@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PalletPacker.Core.Optimization;
 using PalletPacker.Infrastructure.Data;
 using PalletPacker.Infrastructure.Imports;
 
@@ -6,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<OrderPackingPlanGenerator>();
 
 // Add db context
 builder.Services.AddDbContext<AppDbContext>(options =>

@@ -1,4 +1,5 @@
 @model PalletPacker.Web.Models.Home.HomeIndexViewModel
+@using PalletPacker.Core.Optimization
 
 @{
     ViewData["Title"] = "Palleoptimering";
@@ -7,9 +8,11 @@
 <div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-12">
+            <form asp-action="Generate" asp-fragment="packing-result" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <h1 class="display-5 mb-3">Palleoptimering</h1>
             <p class="lead mb-4">
-                Planlæg pakning af ordrer på paller.
+                Planlæg pakning af én ordre på paller.
             </p>
 
             <section class="card mb-4" aria-labelledby="orders-heading">
@@ -40,7 +43,8 @@
                                                type="radio"
                                                name="SelectedOrderId"
                                                id="@inputId"
-                                               value="@order.Id" />
+                                               value="@order.Id"
+                                               checked="@(Model.SelectedOrderId == order.Id)" />
                                         <label class="list-group-item list-group-item-action order-option-label"
                                                for="@inputId">
                                             <span class="d-flex flex-wrap justify-content-between gap-2">
@@ -82,24 +86,26 @@
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxPackedPalletHeightMm" class="form-label">Maks. samlet pallehøjde (mm)</label>
-                            <input asp-for="Settings.MaxPackedPalletHeightMm" type="number" min="1" step="1" class="form-control" />
-                            <div class="form-text">Den samlede højde inklusive pallen.</div>
+                            <input asp-for="Settings.MaxPackedPalletHeightMm" type="number" min="1" step="1" placeholder="@PalletOptimizationDefaults.MaxPackedPalletHeightMm" class="form-control" />
+                            <div class="form-text">Standard: 1400 mm. Den samlede højde inklusive pallen.</div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxPackedPalletLengthMm" class="form-label">Maks. samlet pallelængde (mm)</label>
-                            <input asp-for="Settings.MaxPackedPalletLengthMm" type="number" min="1" step="1" class="form-control" />
+                            <input asp-for="Settings.MaxPackedPalletLengthMm" type="number" min="1" step="1" placeholder="@PalletOptimizationDefaults.MaxPackedPalletLengthMm" class="form-control" />
+                            <div class="form-text">Standard: 2400 mm.</div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxPackedPalletWeightKg" class="form-label">Maks. samlet pallevægt (kg)</label>
-                            <input asp-for="Settings.MaxPackedPalletWeightKg" type="number" min="0" step="0.01" class="form-control" />
-                            <div class="form-text">Den samlede vægt inklusive pallens egenvægt.</div>
+                            <input asp-for="Settings.MaxPackedPalletWeightKg" type="number" min="0" step="0.01" placeholder="@PalletOptimizationDefaults.MaxPackedPalletWeightKg" class="form-control" />
+                            <div class="form-text">Standard: 800 kg. Den samlede vægt inklusive pallens egenvægt.</div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MinElementSpacingMm" class="form-label">Min. afstand mellem elementer (mm)</label>
-                            <input asp-for="Settings.MinElementSpacingMm" type="number" min="0" step="1" class="form-control" />
+                            <input asp-for="Settings.MinElementSpacingMm" type="number" min="0" step="1" placeholder="@PalletOptimizationDefaults.MinElementSpacingMm" class="form-control" />
+                            <div class="form-text">Standard: 0 mm.</div>
                         </div>
 
                         <div class="col-12 mt-4">
@@ -108,34 +114,43 @@
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxLayers" class="form-label">Maks. antal lag</label>
-                            <input asp-for="Settings.MaxLayers" type="number" min="1" step="1" class="form-control" />
+                            <input asp-for="Settings.MaxLayers" type="number" min="1" step="1" placeholder="@PalletOptimizationDefaults.MaxLayers" class="form-control" />
+                            <div class="form-text">Foreløbig standard: 6 lag.</div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxStackingHeightMm" class="form-label">Maks. stablingshøjde (mm)</label>
-                            <input asp-for="Settings.MaxStackingHeightMm" type="number" min="1" step="1" class="form-control" />
-                            <div class="form-text">Begrænser stakken oven på pallen; den samlede pallehøjde begrænses separat ovenfor.</div>
+                            <input asp-for="Settings.MaxStackingHeightMm" type="number" min="1" step="1" placeholder="@PalletOptimizationDefaults.MaxStackingHeightMm" class="form-control" />
+                            <div class="form-text">Foreløbig standard: 1250 mm oven på pallen.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Settings.MaxTotalStackedElementOverhangPercent" class="form-label">Maks. samlet overhæng mellem stablede elementer (%)</label>
+                            <input asp-for="Settings.MaxTotalStackedElementOverhangPercent" type="number" step="0.01" placeholder="@PalletOptimizationDefaults.MaxTotalStackedElementOverhangPercent" class="form-control" />
+                            <div class="form-text">
+                                Standard er 5 %. 0 % tillader intet overhæng. En negativ værdi kræver, at elementet samlet set er mindre end elementet under det.
+                            </div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxStackedElementWeightKg" class="form-label">Maks. vægt for stablet element (kg)</label>
-                            <input asp-for="Settings.MaxStackedElementWeightKg" type="number" min="0" step="0.01" class="form-control" />
-                            <div class="form-text">Elementer, der vejer mere end grænsen, må ikke placeres oven på andre elementer.</div>
+                            <input asp-for="Settings.MaxStackedElementWeightKg" type="number" min="0" step="0.01" placeholder="@PalletOptimizationDefaults.NoLimitPlaceholder" class="form-control" />
+                            <div class="form-text">Ingen generel industrigrænse er fastlagt; tomt felt anvender ingen ekstra vægtgrænse.</div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxStackWeightPercentOfElementOwnWeight" class="form-label">
                                 Maks. vægt oven på et element (% af elementets egenvægt)
                             </label>
-                            <input asp-for="Settings.MaxStackWeightPercentOfElementOwnWeight" type="number" min="0" step="0.01" class="form-control" />
+                            <input asp-for="Settings.MaxStackWeightPercentOfElementOwnWeight" type="number" min="0" step="0.01" placeholder="@PalletOptimizationDefaults.MaxStackWeightPercentOfElementOwnWeight" class="form-control" />
                             <div class="form-text">
-                                Eksempel: 100 % betyder, at den samlede vægt oven på elementet højst må svare til dets egenvægt.
+                                Standard: 125 %. Det vil sige, at den samlede vægt oven på elementet højst må være 1,25 gange dets egenvægt.
                             </div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxHeightWidthFactor" class="form-label">Maksimal højde/bredde faktor</label>
-                            <input asp-for="Settings.MaxHeightWidthFactor" type="number" min="0.01" step="0.01" class="form-control" />
+                            <input asp-for="Settings.MaxHeightWidthFactor" type="number" min="0.01" step="0.01" placeholder="1,5" class="form-control" />
                             <div class="form-text">
                                 Den samlede pallehøjde må højst være denne faktor ganget med pallebredden. Eksempel: 1,5 betyder højst 1,5 gange pallebredden.
                             </div>
@@ -143,7 +158,8 @@
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxRotationWeightKg" class="form-label">Maks. elementvægt for X-rotation (kg)</label>
-                            <input asp-for="Settings.MaxRotationWeightKg" type="number" min="0" step="0.01" class="form-control" />
+                            <input asp-for="Settings.MaxRotationWeightKg" type="number" min="0" step="0.01" placeholder="@PalletOptimizationDefaults.NoLimitPlaceholder" class="form-control" />
+                            <div class="form-text">Ingen generel industrigrænse er fastlagt; tomt felt bruger ingen ekstra rotationsgrænse.</div>
                         </div>
 
                         <div class="col-12">
@@ -152,6 +168,7 @@
                                 <label asp-for="Settings.AllowRotationAboveMaxHeight" class="form-check-label">
                                     Tillad X-rotation, når elementet overstiger palledefinitionens maksimale højde
                                 </label>
+                                <div class="form-text">Standard: fra.</div>
                             </div>
                         </div>
                     </div>
@@ -161,6 +178,19 @@
                     </div>
                 </div>
             </section>
+
+            <div class="d-flex justify-content-end mt-4">
+                <button type="submit" class="btn btn-primary btn-lg" disabled="@(Model.Orders.Count == 0)">
+                    Generér pakkeplan
+                </button>
+            </div>
+
+            </form>
+
+            @if (Model.GenerationResult is { } result)
+            {
+                <partial name="_PackingPlanResult" model="result" />
+            }
         </div>
     </div>
 </div>

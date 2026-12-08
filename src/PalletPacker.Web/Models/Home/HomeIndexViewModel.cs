@@ -6,6 +6,8 @@ public sealed class HomeIndexViewModel
         Array.Empty<OrderSelectionViewModel>();
 
     public OptimizationSettingsViewModel Settings { get; init; } = new();
+    public string? SelectedOrderId { get; init; }
+    public OrderPackingPlanResultViewModel? GenerationResult { get; init; }
 }
 
 public sealed class OrderSelectionViewModel
@@ -14,4 +16,12 @@ public sealed class OrderSelectionViewModel
     public int ElementCount { get; init; }
     public decimal TotalWeightKg { get; init; }
     public required string SeriesSummary { get; init; }
+}
+
+public sealed class GeneratePackingPlanViewModel
+{
+    [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vælg en ordre først.")]
+    public string? SelectedOrderId { get; set; }
+
+    public OptimizationSettingsViewModel Settings { get; set; } = new();
 }

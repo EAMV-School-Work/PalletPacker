@@ -1,0 +1,184 @@
+@model PalletPacker.Web.Models.Home.OrderPackingPlanResultViewModel
+@using System.Globalization
+
+@{
+    var culture = CultureInfo.GetCultureInfo("da-DK");
+    var palletCount = Model.Pallets.Count;
+    var resultClass = Model.TotalElementCount == 0 ? "alert-secondary"
+        : Model.IsComplete && !Model.RequiresManualPlacement ? "alert-success" : "alert-warning";
+}
+
+<section id="packing-result" class="card mt-4" aria-labelledby="result-heading" tabindex="-1">
+    <div class="card-body">
+        <h2 id="result-heading" class="h3 text-break">Pakkeforslag for @Model.OrderId</h2>
+
+        <p class="alert @resultClass mb-4">
+            @if (Model.TotalElementCount == 0)
+            {
+                <strong>Ordren indeholder ingen elementer.</strong>
+            }
+            else if (Model.PlacedElementCount == 0)
+            {
+                <strong>Ingen elementer blev placeret automatisk.</strong>
+                @if (Model.RequiresManualPlacement)
+                {
+                    <span>@Model.ManualPlacementElementCount elementer er foreslået til manuel placering på @Model.Pallets.Count(pallet => pallet.RequiresManualPlacement) paller.</span>
+                }
+            }
+            else
+            {
+                <strong>
+                    @Model.PlacedElementCount af @Model.TotalElementCount
+                    @(Model.TotalElementCount == 1 ? "element placeret automatisk." : "elementer placeret automatisk.")
+                    @if (Model.RequiresManualPlacement)
+                    {
+                        <span>@Model.ManualPlacementElementCount elementer foreslået til manuel placering på @Model.Pallets.Count(pallet => pallet.RequiresManualPlacement) paller.</span>
+                    }
+                    else if (Model.UnpackedElementCount == 0)
+                    {
+                        <span>Forslaget bruger @palletCount @(palletCount == 1 ? "palle" : "paller").</span>
+                    }
+                </strong>
+            }
+        </p>
+
+        @if (Model.UnpackedGroups.Count > 0)
+        {
+            <section class="border border-warning rounded p-3 mb-4" aria-labelledby="unpacked-heading">
+                <h3 id="unpacked-heading" class="h5">
+                    Kræver manuel placering (@Model.UnpackedElementCount)
+                </h3>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var group in Model.UnpackedGroups)
+                    {
+                        <li class="border-top pt-2 mt-2 text-break">
+                            @if (group.Mark is not null)
+                            {
+                                <strong>Mærke @group.Mark</strong>
+                                <div>
+                                    @string.Join(", ", group.ElementIds)@(group.ElementIds.Count > 1 ? " skal på samme palle." : "")
+                                </div>
+                            }
+                            else
+                            {
+                                <strong>@group.ElementIds[0]</strong>
+                            }
+                            <p class="mb-0">@group.Reason</p>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (palletCount > 0)
+        {
+            <p class="text-body-secondary mb-4">
+                Vælg en kortside som referencekortside, og stil dig ved den med pallens længde foran dig.
+                Den kortside og langsiden til venstre er referencekanterne for alle placeringsmål.
+                Mål til de samme kanter på elementet, også når du skifter side for at læse søjlerne.
+            </p>
+        }
+
+        <div class="d-grid gap-3">
+            @foreach (var pallet in Model.Pallets)
+            {
+                var headingId = $"packed-pallet-{pallet.SequenceNumber}";
+
+                <article class="border rounded p-3 p-md-4" aria-labelledby="@headingId">
+                    <h3 id="@headingId" class="h5 text-break">Palle @pallet.SequenceNumber &middot; @pallet.PalletDefinitionName</h3>
+                    @if (pallet.RequiresManualPlacement)
+                    {
+                        <p class="alert alert-info" role="note">
+                            <strong>Manuel placering.</strong>
+                            Programmet foreslår denne palle til elementerne, men beregner ikke deres placering.
+                            En pakkemedarbejder skal selv vurdere og placere dem.
+                        </p>
+                        <p class="mb-1">Elementer foreslået til denne palle</p>
+                        <ul class="mb-3">
+                            @foreach (var elementId in pallet.ManualElementIds)
+                            {
+                                <li><strong>@elementId</strong></li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                    <p class="mb-1">
+                        @pallet.ElementCount @(pallet.ElementCount == 1 ? "element" : $"elementer i {pallet.Columns.Count} {(pallet.Columns.Count == 1 ? "søjle" : "søjler")}")
+                        &middot; @pallet.Direction
+                    </p>
+                    <p class="mb-3 text-body-secondary">
+                        Samlet vægt <strong>@pallet.TotalWeightKg.ToString("#,0.##", culture) kg</strong>
+                        &middot; Samlet højde <strong>@pallet.TotalHeightMm.ToString("N0", culture) mm</strong>
+                        (begge inkl. palle)
+                    </p>
+
+                    @if (pallet.Columns.Count > 1)
+                    {
+                        <p class="small text-body-secondary mb-3">@pallet.ViewingInstruction</p>
+                    }
+
+                    @foreach (var column in pallet.Columns)
+                    {
+                        <div class="border-top pt-3 mb-3">
+                            @if (pallet.ElementCount > 1)
+                            {
+                                <h4 class="h6 mb-1">Søjle @column.Number</h4>
+                            }
+                            @if (column.GapFromPreviousMm is int gap)
+                            {
+                                <p class="small text-body-secondary mb-2">
+                                    @gap mm mellem bunden af denne og den forrige søjle.
+                                </p>
+                            }
+                            <ol class="mb-0 @(column.Elements.Count == 1 ? "list-unstyled" : "ps-4")">
+                                @foreach (var element in column.Elements)
+                                {
+                                    <li class="mb-2 text-break">
+                                        <strong>@element.ElementId</strong>
+                                        <span class="text-body-secondary">&middot; @element.Orientation</span>
+                                        <div>@element.Instruction</div>
+                                    </li>
+                                }
+                            </ol>
+                        </div>
+                    }
+
+                    <details>
+                        <summary class="text-primary">Vis koordinater og mål</summary>
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm mb-0">
+                                <caption>
+                                    X måles fra referencekortsiden, Z fra venstre langside og Y fra pallens underside.
+                                    Elementmålene følger den valgte orientering på pallen.
+                                </caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Element</th>
+                                        <th scope="col">X (mm)</th>
+                                        <th scope="col">Y (mm)</th>
+                                        <th scope="col">Z (mm)</th>
+                                        <th scope="col">L × B × H (mm)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var element in pallet.Columns.SelectMany(column => column.Elements))
+                                    {
+                                        <tr>
+                                            <th scope="row" class="fw-normal">@element.ElementId</th>
+                                            <td>@element.Xmm</td>
+                                            <td>@element.Ymm</td>
+                                            <td>@element.Zmm</td>
+                                            <td class="text-nowrap">@element.LengthMm × @element.WidthMm × @element.HeightMm</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                    }
+                </article>
+            }
+        </div>
+    </div>
+</section>

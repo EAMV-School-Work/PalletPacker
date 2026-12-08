@@ -9,6 +9,7 @@ public sealed class OptimizationSettingsViewModel
     public int? MaxLayers { get; init; }
     public int? MaxStackingHeightMm { get; init; }
     public decimal? MaxStackedElementWeightKg { get; init; }
+    public decimal? MaxTotalStackedElementOverhangPercent { get; init; }
     public decimal? MaxStackWeightPercentOfElementOwnWeight { get; init; }
     public decimal? MaxHeightWidthFactor { get; init; }
     public decimal? MaxRotationWeightKg { get; init; }
