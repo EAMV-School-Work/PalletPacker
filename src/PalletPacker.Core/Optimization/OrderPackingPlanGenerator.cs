@@ -227,6 +227,9 @@ public sealed class OrderPackingPlanGenerator
             candidate.Definition.OwnWeightKg + elements.Sum(element => element.WeightKg),
             Array.Empty<PackedElementPlacement>())
         {
+            PalletLengthMm = candidate.Definition.LengthMm,
+            PalletWidthMm = candidate.Definition.WidthMm,
+            PalletDeckHeightMm = candidate.Definition.HeightMm,
             RequiresManualPlacement = true,
             ManualElementIds = elements.Select(element => element.Id).ToArray()
         };
@@ -396,7 +399,12 @@ public sealed class OrderPackingPlanGenerator
             layout.Direction,
             layout.TotalHeightMm,
             layout.TotalWeightKg,
-            placements.OrderBy(placement => placement.ElementId, StringComparer.Ordinal).ToArray());
+            placements.OrderBy(placement => placement.ElementId, StringComparer.Ordinal).ToArray())
+        {
+            PalletLengthMm = layout.Load.PalletDefinition.LengthMm,
+            PalletWidthMm = layout.Load.PalletDefinition.WidthMm,
+            PalletDeckHeightMm = palletHeightMm
+        };
     }
 
     private sealed record PackedPalletPlanCandidate(PalletLoadCandidate Load, PalletLayoutCandidate Layout);

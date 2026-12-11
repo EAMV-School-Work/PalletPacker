@@ -23,6 +23,9 @@ public sealed record OrderPackingPlanResultViewModel(
 public sealed record PackedPalletResultViewModel(
     int SequenceNumber,
     string PalletDefinitionName,
+    int PalletLengthMm,
+    int PalletWidthMm,
+    int PalletDeckHeightMm,
     string Direction,
     string ViewingInstruction,
     int TotalHeightMm,

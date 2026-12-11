@@ -10,6 +10,9 @@ public sealed record PackedPalletPlan(
     decimal TotalWeightKg,
     IReadOnlyList<PackedElementPlacement> Elements)
 {
+    public int PalletLengthMm { get; init; }
+    public int PalletWidthMm { get; init; }
+    public int PalletDeckHeightMm { get; init; }
     public bool RequiresManualPlacement { get; init; }
     public IReadOnlyList<string> ManualElementIds { get; init; } = Array.Empty<string>();
 }

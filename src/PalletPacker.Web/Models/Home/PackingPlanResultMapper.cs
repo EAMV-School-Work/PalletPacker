@@ -37,6 +37,9 @@ internal static class PackingPlanResultMapper
                     })
                     .ToArray())
             {
+                PalletLengthMm = pallet.PalletLengthMm,
+                PalletWidthMm = pallet.PalletWidthMm,
+                PalletDeckHeightMm = pallet.PalletHeightMm,
                 RequiresManualPlacement = pallet.RequiresManualPlacement,
                 ManualElementIds = pallet.Elements
                     .Where(element => element.PlacementStatusCode == "Manual")
@@ -119,6 +122,9 @@ internal static class PackingPlanResultMapper
             return new PackedPalletResultViewModel(
                 pallet.SequenceNumber,
                 palletTypeName,
+                pallet.PalletLengthMm,
+                pallet.PalletWidthMm,
+                pallet.PalletDeckHeightMm,
                 "Placering udføres manuelt",
                 "Placér elementerne på pallen efter manuel vurdering.",
                 pallet.TotalHeightMm,
@@ -154,6 +160,9 @@ internal static class PackingPlanResultMapper
         return new PackedPalletResultViewModel(
             pallet.SequenceNumber,
             pallet.PalletDefinitionName,
+            pallet.PalletLengthMm,
+            pallet.PalletWidthMm,
+            pallet.PalletDeckHeightMm,
             alongLength ? "Langs længden" : "Langs bredden",
             alongLength
                 ? "Se søjlerne fra referencekortsiden. De er vist fra venstre mod højre."

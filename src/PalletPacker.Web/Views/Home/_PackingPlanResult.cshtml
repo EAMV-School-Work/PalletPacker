@@ -1,5 +1,6 @@
 @model PalletPacker.Web.Models.Home.OrderPackingPlanResultViewModel
 @using System.Globalization
+@using System.Text.Json
 
 @{
     var culture = CultureInfo.GetCultureInfo("da-DK");
@@ -72,6 +73,62 @@
             </p>
         }
 
+        @if (palletCount > 0)
+        {
+            var visualizationData = Model.Pallets.Select(pallet => new
+            {
+                pallet.SequenceNumber,
+                pallet.PalletDefinitionName,
+                pallet.PalletLengthMm,
+                pallet.PalletWidthMm,
+                pallet.PalletDeckHeightMm,
+                pallet.TotalHeightMm,
+                pallet.RequiresManualPlacement,
+                pallet.ManualElementIds,
+                Elements = pallet.Columns.SelectMany(column => column.Elements).Select(element => new
+                {
+                    element.ElementId,
+                    element.Xmm,
+                    element.Ymm,
+                    element.Zmm,
+                    element.LengthMm,
+                    element.WidthMm,
+                    element.HeightMm,
+                    element.Orientation
+                }).ToArray()
+            }).ToArray();
+
+            <section id="pallet-visualizer" class="card mb-4" aria-labelledby="pallet-visualizer-heading"
+                     data-pallet-data="@JsonSerializer.Serialize(visualizationData)">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h3 id="pallet-visualizer-heading" class="h5 mb-0">3D-visning af paller</h3>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="pallet-previous" aria-label="Vis forrige palle">Forrige</button>
+                        <label for="pallet-visualizer-select" class="visually-hidden">Vælg palle</label>
+                        <select id="pallet-visualizer-select" class="form-select form-select-sm text-body bg-body border-secondary" aria-label="Vælg palle"></select>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="pallet-next" aria-label="Vis næste palle">Næste</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="small text-body-secondary">Drej visningen med venstre museknap, og panorer med højre museknap. Zoom med musehjulet. Vælg et element i modellen eller listen for at fremhæve det. Modellen er skematisk og følger de registrerede mål og koordinater.</p>
+                    <div id="pallet-manual-visual-notice" class="alert alert-info d-none" role="status">
+                        Denne palle er kun en anbefaling til manuel placering. Programmet har ikke beregnet elementernes placering, så der vises ingen 3D-model.
+                    </div>
+                    <div id="pallet-visualizer-error" class="alert alert-warning d-none" role="status"></div>
+                    <div id="pallet-visualizer-stage" class="pallet-visualizer-stage">
+                        <canvas id="pallet-visualizer-canvas" aria-label="Interaktiv 3D-model af den valgte palle"></canvas>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="pallet-view-reset">Nulstil visning</button>
+                        <span id="pallet-visualizer-selection" class="small text-body-secondary align-self-center" aria-live="polite">Vælg et element for at se dets mål.</span>
+                    </div>
+                    <div id="pallet-visualizer-elements" class="list-group list-group-flush mt-3" role="group" aria-label="Elementer på den valgte palle"></div>
+                </div>
+            </section>
+            <script src="https://cdn.babylonjs.com/v9.39.0/babylon.js"></script>
+            <script src="~/js/pallet-visualizer.js" asp-append-version="true"></script>
+        }
+
         <div class="d-grid gap-3">
             @foreach (var pallet in Model.Pallets)
             {
@@ -129,7 +186,7 @@
                                 @foreach (var element in column.Elements)
                                 {
                                     <li class="mb-2 text-break">
-                                        <strong>@element.ElementId</strong>
+                                        <strong data-packing-element-id="@element.ElementId">@element.ElementId</strong>
                                         <span class="text-body-secondary">&middot; @element.Orientation</span>
                                         <div>@element.Instruction</div>
                                     </li>
