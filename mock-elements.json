@@ -5,6 +5,7 @@
     "heightMm": 1200,
     "lengthMm": 800,
     "widthMm": 40,
+    "series": "serie-a",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
@@ -15,6 +16,7 @@
     "heightMm": 1200,
     "lengthMm": 800,
     "widthMm": 40,
+    "series": "serie-a",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
@@ -25,6 +27,7 @@
     "heightMm": 640,
     "lengthMm": 420,
     "widthMm": 320,
+    "series": "serie-b",
     "allowedPalletTypes": ["wood-standard", "steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 4
@@ -35,6 +38,7 @@
     "heightMm": 720,
     "lengthMm": 460,
     "widthMm": 360,
+    "series": "serie-b",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 3
@@ -45,6 +49,7 @@
     "heightMm": 380,
     "lengthMm": 300,
     "widthMm": 240,
+    "series": "serie-c",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 8
@@ -55,6 +60,7 @@
     "heightMm": 410,
     "lengthMm": 320,
     "widthMm": 250,
+    "series": "serie-c",
     "allowedPalletTypes": ["steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 6
@@ -65,6 +71,7 @@
     "heightMm": 350,
     "lengthMm": 280,
     "widthMm": 220,
+    "series": "serie-c",
     "allowedPalletTypes": ["wood-standard", "steel-standard"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 5
@@ -75,6 +82,7 @@
     "heightMm": 950,
     "lengthMm": 600,
     "widthMm": 450,
+    "series": "serie-d",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
@@ -85,6 +93,7 @@
     "heightMm": 1100,
     "lengthMm": 700,
     "widthMm": 500,
+    "series": "serie-d",
     "allowedPalletTypes": ["steel-standard"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 1
@@ -95,6 +104,7 @@
     "heightMm": 880,
     "lengthMm": 560,
     "widthMm": 420,
+    "series": "serie-d",
     "allowedPalletTypes": ["wood-standard", "steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 3
@@ -105,6 +115,7 @@
     "heightMm": 1020,
     "lengthMm": 640,
     "widthMm": 480,
+    "series": "serie-d",
     "allowedPalletTypes": ["a-frame"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 0
@@ -115,6 +126,7 @@
     "heightMm": 240,
     "lengthMm": 180,
     "widthMm": 140,
+    "series": "serie-e",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 12
@@ -125,6 +137,7 @@
     "heightMm": 260,
     "lengthMm": 190,
     "widthMm": 150,
+    "series": "serie-e",
     "allowedPalletTypes": ["wood-standard", "steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 10
@@ -135,6 +148,7 @@
     "heightMm": 280,
     "lengthMm": 200,
     "widthMm": 160,
+    "series": "serie-e",
     "allowedPalletTypes": ["steel-standard"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 9
@@ -145,6 +159,7 @@
     "heightMm": 300,
     "lengthMm": 220,
     "widthMm": 170,
+    "series": "serie-e",
     "allowedPalletTypes": ["wood-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 8
@@ -155,6 +170,7 @@
     "heightMm": 320,
     "lengthMm": 230,
     "widthMm": 180,
+    "series": "serie-e",
     "allowedPalletTypes": ["wood-standard", "steel-standard"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 7
@@ -165,6 +181,7 @@
     "heightMm": 1350,
     "lengthMm": 900,
     "widthMm": 650,
+    "series": "serie-f",
     "allowedPalletTypes": ["a-frame"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 1
@@ -175,6 +192,7 @@
     "heightMm": 1280,
     "lengthMm": 850,
     "widthMm": 600,
+    "series": "serie-f",
     "allowedPalletTypes": ["a-frame", "steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
@@ -185,6 +203,7 @@
     "heightMm": 1420,
     "lengthMm": 950,
     "widthMm": 700,
+    "series": "serie-f",
     "allowedPalletTypes": ["a-frame"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 0
@@ -195,6 +214,7 @@
     "heightMm": 1180,
     "lengthMm": 780,
     "widthMm": 580,
+    "series": "serie-f",
     "allowedPalletTypes": ["steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 3
@@ -205,6 +225,7 @@
     "heightMm": 1320,
     "lengthMm": 880,
     "widthMm": 620,
+    "series": "serie-f",
     "allowedPalletTypes": ["wood-standard", "a-frame"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 1
@@ -215,6 +236,7 @@
     "heightMm": 1240,
     "lengthMm": 820,
     "widthMm": 610,
+    "series": "serie-f",
     "allowedPalletTypes": ["wood-standard", "steel-standard"],
     "canRotate": true,
     "maxOtherElementsOnPallet": 2
@@ -459,7 +481,7 @@
 
   {
     "id": "element-041",
-    "weightKg": 80,
+    "weightKg": 20,
     "heightMm": 600,
     "lengthMm": 1300,
     "widthMm": 20,
@@ -471,17 +493,105 @@
   },
 
   {
-    "id": "element-040",
-    "weightKg": 20,
-    "heightMm": 900,
-    "lengthMm": 1300,
-    "widthMm": 20,
-    "series": "series-2",
+    "id": "element-042",
+    "weightKg": 30,
+    "heightMm": 500,
+    "lengthMm": 500,
+    "widthMm": 40,
+    "series": "series-3",
     "mark": "location-1",
     "allowedPalletTypes": [ "wood-standard", "steel-standard"],
     "canRotate": false,
     "maxOtherElementsOnPallet": 24
+  },
+   {
+    "id": "element-043",
+    "weightKg": 30,
+    "heightMm": 500,
+    "lengthMm": 500,
+    "widthMm": 40,
+    "series": "series-3",
+    "mark": "location-1",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 24
+  },
+   {
+    "id": "element-044",
+    "weightKg": 30,
+    "heightMm": 500,
+    "lengthMm": 500,
+    "widthMm": 40,
+    "series": "series-3",
+    "mark": "location-1",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 24
+  },
+   {
+    "id": "element-045",
+    "weightKg": 30,
+    "heightMm": 500,
+    "lengthMm": 500,
+    "widthMm": 40,
+    "series": "series-3",
+    "mark": "location-1",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 24
+  },
+   {
+    "id": "element-046",
+    "weightKg": 30,
+    "heightMm": 500,
+    "lengthMm": 500,
+    "widthMm": 40,
+    "series": "series-3",
+    "mark": "location-1",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 24
+  },
+   {
+    "id": "element-047",
+    "weightKg": 30,
+    "heightMm": 500,
+    "lengthMm": 500,
+    "widthMm": 40,
+    "series": "series-3",
+    "mark": "location-1",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 24
+  },
+
+
+   {
+    "id": "element-048",
+    "weightKg": 250,
+    "heightMm": 2000,
+    "lengthMm": 2500,
+    "widthMm": 120,
+    "series": "series-4",
+    "mark": "location-2",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 2
+  },
+  
+  {
+    "id": "element-049",
+    "weightKg": 250,
+    "heightMm": 2000,
+    "lengthMm": 2500,
+    "widthMm": 120,
+    "series": "series-4",
+    "mark": "location-2",
+    "allowedPalletTypes": [ "wood-standard", "steel-standard"],
+    "canRotate": false,
+    "maxOtherElementsOnPallet": 2
   }
+
   
 
 ]
