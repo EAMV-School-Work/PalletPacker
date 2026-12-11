@@ -111,6 +111,16 @@ public class PalletDefinitionFormViewModelTests
     }
 
     [Fact]
+    public void Validate_RejectsMaximumTotalHeightBelowPalletDeckHeight()
+    {
+        var input = ValidInput();
+        input.HeightMm = 150;
+        input.MaxHeightMm = 149;
+
+        Assert.Contains(Validate(input), error => error.MemberNames.Contains(nameof(input.MaxHeightMm)));
+    }
+
+    [Fact]
     public void Validate_RejectsNegativeOverhang()
     {
         var input = ValidInput();

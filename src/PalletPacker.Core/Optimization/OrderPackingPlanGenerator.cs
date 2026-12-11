@@ -3,7 +3,7 @@ using PalletPacker.Core.Entities;
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
-/// Generates a deterministic first-draft plan for one order. It prefers adding marked
+/// Generates a deterministic packing plan for one order. It prefers adding marked
 /// elements to loads containing the same mark, respects pallet eligibility and item-count
 /// rules, and only retains additions for which at least one complete column layout fits.
 /// </summary>

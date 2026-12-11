@@ -3,7 +3,7 @@ using PalletPacker.Core.Entities;
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
-/// One element with the dimensions it uses in a draft column. Footprint dimensions are
+/// One element with the dimensions it uses in a column. Footprint dimensions are
 /// mapped to the pallet axes by the selected pallet placement direction.
 /// </summary>
 public sealed record OrientedElement(

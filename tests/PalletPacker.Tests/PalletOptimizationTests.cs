@@ -3,7 +3,7 @@ using PalletPacker.Core.Optimization;
 
 namespace PalletPacker.Tests;
 
-public class PalletOptimizationDraftTests
+public class PalletOptimizationTests
 {
     [Fact]
     public void ElementPackingGroupBuilder_CreatesOneUnitPerElementAndRetainsNormalizedMarks()
@@ -720,7 +720,7 @@ public class PalletOptimizationDraftTests
             PalletPlacementDirection.AlongLength,
             new PalletOptimizationSettings { MaxLayers = 1 },
             out _);
-        var stackTooHigh = planner.TryPlan(
+        var stackWithinLimit = planner.TryPlan(
             elements,
             1,
             PalletPlacementDirection.AlongLength,
@@ -728,11 +728,11 @@ public class PalletOptimizationDraftTests
             out _);
 
         Assert.False(tooManyLayers);
-        Assert.False(stackTooHigh);
+        Assert.True(stackWithinLimit);
     }
 
     [Fact]
-    public void PalletColumnPlanner_AllowsLayingDownOnlyForASingleElementPallet()
+    public void PalletColumnPlanner_DoesNotApplyStackingHeightToAnElementOnThePallet()
     {
         var element = Element("solo", heightMm: 100, widthMm: 80, lengthMm: 20);
         var planner = new PalletColumnPlanner();
@@ -746,7 +746,7 @@ public class PalletOptimizationDraftTests
             out var columns);
 
         Assert.True(planned);
-        Assert.True(Assert.Single(columns[0].Elements).IsLaidDown);
+        Assert.False(Assert.Single(columns[0].Elements).IsLaidDown);
         Assert.False(planner.TryPlan(
             [element, Element("other", heightMm: 80)],
             2,
@@ -854,7 +854,7 @@ public class PalletOptimizationDraftTests
         Assert.Equal(550, result.Candidate!.TotalHeightMm);
         Assert.Equal(60m, result.Candidate.TotalWeightKg);
         Assert.Equal([267, 633], result.Candidate.Placements.Select(placement => placement.Zmm));
-        Assert.Equal([500, 450], result.Candidate.Placements.Select(placement => placement.Xmm));
+        Assert.Equal([450, 500], result.Candidate.Placements.Select(placement => placement.Xmm));
     }
 
     [Fact]
@@ -886,7 +886,7 @@ public class PalletOptimizationDraftTests
     public void PalletLayoutCandidatePlanner_RejectsPalletHeightWeightAndHeightWidthLimitViolations()
     {
         var definition = Pallet(1, "wood");
-        definition.MaxHeightMm = 1000;
+        definition.MaxHeightMm = 700;
         definition.MaxWeightKg = 100m;
         var element = Element("one", weightKg: 60m, heightMm: 600, widthMm: 100, lengthMm: 300);
         var load = CreateLoadCandidate([element], definition);
@@ -910,9 +910,16 @@ public class PalletOptimizationDraftTests
             PalletPlacementDirection.AlongLength,
             columnCandidate,
             new PalletOptimizationSettings { MaxHeightWidthFactor = 0.5m });
+        var palletDefinitionHeightResult = planner.TryCreate(
+            load,
+            PalletPlacementDirection.AlongLength,
+            columnCandidate,
+            new PalletOptimizationSettings { MaxPackedPalletHeightMm = 1000 });
 
         Assert.False(heightResult.IsValid);
         Assert.Contains("højde", heightResult.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.False(palletDefinitionHeightResult.IsValid);
+        Assert.Contains("højde", palletDefinitionHeightResult.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.False(weightResult.IsValid);
         Assert.Contains("vægt", weightResult.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.False(factorResult.IsValid);

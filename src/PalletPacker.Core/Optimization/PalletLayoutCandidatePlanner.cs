@@ -128,7 +128,7 @@ public sealed class PalletLayoutCandidatePlanner
         var minimumSpacingMm = settings.MinElementSpacingMm ?? 0;
         if (minimumSpacingMm < 0)
         {
-            return PalletLayoutCandidateBuildResult.Failure("Minimum element spacing cannot be negative.");
+            return PalletLayoutCandidateBuildResult.Failure("Minimum afstand mellem søjler må ikke være negativ.");
         }
 
         if (!CenteredColumnLayoutPlanner.TryPlan(
@@ -138,17 +138,19 @@ public sealed class PalletLayoutCandidatePlanner
                 out var spreadOffsets))
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                $"Søjlerne kan være på pallen uden afstand, men ikke med den krævede minimumsafstand på {minimumSpacingMm} mm. Til rådighed: {availableSpreadMm} mm.",
+                $"Søjlerne kan være på pallen uden afstand, men ikke med den krævede minimumsafstand på {minimumSpacingMm} mm mellem søjlerne. Til rådighed: {availableSpreadMm} mm.",
                 PackingFailureKind.ColumnSpacing);
         }
 
         var tallestColumnMm = columnCandidate.MaximumColumnHeightMm;
         var totalHeightMm = pallet.HeightMm + tallestColumnMm;
-        var allowedTotalHeightMm = settings.MaxPackedPalletHeightMm ?? pallet.MaxHeightMm;
-        if (totalHeightMm > allowedTotalHeightMm || tallestColumnMm > pallet.MaxHeightMm)
+        var allowedTotalHeightMm = Math.Min(
+            settings.MaxPackedPalletHeightMm ?? int.MaxValue,
+            pallet.MaxHeightMm);
+        if (totalHeightMm > allowedTotalHeightMm)
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                $"Den samlede højde bliver {totalHeightMm} mm inkl. palle. Grænsen er {allowedTotalHeightMm} mm inkl. palle{(tallestColumnMm > pallet.MaxHeightMm ? $"; palledefinitionens grænse for elementer oven på pallen er {pallet.MaxHeightMm} mm" : string.Empty)}.",
+                $"Den samlede højde bliver {totalHeightMm} mm inkl. palle. Den laveste gældende grænse er {allowedTotalHeightMm} mm inkl. palle.",
                 PackingFailureKind.PalletHeight);
         }
 

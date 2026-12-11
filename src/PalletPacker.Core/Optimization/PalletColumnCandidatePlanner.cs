@@ -78,7 +78,7 @@ public sealed class PalletColumnCandidatePlanner
                     targetCount,
                     direction,
                     settings,
-                    pallet?.MaxHeightMm,
+                    pallet is null ? null : pallet.MaxHeightMm - pallet.HeightMm,
                     pallet,
                     rejectedPlacements))
             {

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace PalletPacker.Web.Models.PalletDefinitions;
 
-public class PalletDefinitionFormViewModel
+public class PalletDefinitionFormViewModel : IValidatableObject
 {
     public int Id { get; set; }
 
@@ -46,4 +46,14 @@ public class PalletDefinitionFormViewModel
     public decimal SelectionWeight { get; set; } = 1.00m;
 
     public bool IsActive { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (HeightMm > 0 && MaxHeightMm > 0 && MaxHeightMm < HeightMm)
+        {
+            yield return new ValidationResult(
+                "Maksimal samlet pallehøjde skal mindst svare til pallens egen højde.",
+                [nameof(MaxHeightMm)]);
+        }
+    }
 }

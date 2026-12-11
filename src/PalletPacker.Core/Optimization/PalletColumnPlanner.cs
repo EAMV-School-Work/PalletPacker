@@ -4,8 +4,7 @@ namespace PalletPacker.Core.Optimization;
 
 /// <summary>
 /// Builds legal, approximately height-balanced columns for one pallet direction.
-/// This first draft plans stacks only; fitting the columns onto a specific pallet and
-/// selecting among complete packing plans are separate steps.
+/// The layout planner separately positions those columns on a pallet.
 /// </summary>
 public sealed class PalletColumnPlanner
 {
@@ -15,9 +14,9 @@ public sealed class PalletColumnPlanner
         PalletPlacementDirection direction,
         PalletOptimizationSettings settings,
         out IReadOnlyList<PalletColumn> columns,
-        int? palletMaxHeightMm = null)
+        int? palletMaxLoadHeightMm = null)
     {
-        var plan = CreatePlans(elements, targetColumnCount, direction, settings, palletMaxHeightMm)
+        var plan = CreatePlans(elements, targetColumnCount, direction, settings, palletMaxLoadHeightMm)
             .FirstOrDefault();
         columns = plan ?? Array.Empty<PalletColumn>();
         return plan is not null;
@@ -272,7 +271,7 @@ public sealed class PalletColumnPlanner
         Element element,
         bool allowLayingDown,
         PalletOptimizationSettings settings,
-        int? palletMaxHeightMm)
+        int? palletMaxLoadHeightMm)
     {
         var orientations = new List<OrientedElement>
         {
@@ -280,7 +279,7 @@ public sealed class PalletColumnPlanner
             new(element, element.HeightMm, element.LengthMm, element.WidthMm, false, false)
         };
 
-        var exceedsPalletMaxHeight = palletMaxHeightMm is int maxHeight && element.HeightMm > maxHeight;
+        var exceedsPalletMaxHeight = palletMaxLoadHeightMm is int maxHeight && element.HeightMm > maxHeight;
         var isUnderRotationWeightLimit = settings.MaxRotationWeightKg is not decimal maxRotationWeight ||
                                         element.WeightKg <= maxRotationWeight;
         if (element.CanRotate && isUnderRotationWeightLimit &&

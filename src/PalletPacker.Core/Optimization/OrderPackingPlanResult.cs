@@ -1,6 +1,6 @@
 namespace PalletPacker.Core.Optimization;
 
-/// <summary>A complete or partial draft packing plan for exactly one order.</summary>
+/// <summary>A complete or partial packing plan for exactly one order.</summary>
 public sealed record OrderPackingPlanResult(
     string OrderId,
     IReadOnlyList<PackedPalletPlan> Pallets,

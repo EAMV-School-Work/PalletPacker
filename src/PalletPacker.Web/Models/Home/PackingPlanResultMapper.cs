@@ -255,10 +255,10 @@ internal static class PackingPlanResultMapper
                     : $"Der findes ingen aktiv, ikke arkiveret palledefinition blandt elementernes tilladte typer ({string.Join(", ", allowedTypeNames)}).";
 
             case PackingFailureKind.ElementLimit:
-                var constrained = elements.First(element => element.MaxOtherElementsOnPallet < 0);
-                return constrained.MaxOtherElementsOnPallet < 0
+                var constrained = elements.FirstOrDefault(element => element.MaxOtherElementsOnPallet < 0);
+                return constrained is not null
                     ? $"{constrained.Id} har en ugyldig grænse for antal andre elementer på pallen."
-                    : "Elementets grænse for antal andre elementer på pallen er overskredet.";
+                    : "Grænsen for antal andre elementer på pallen er overskredet.";
 
             case PackingFailureKind.Stacking:
                 return "Ingen af de afprøvede søjleopstillinger overholder de aktuelle regler for stabling og orientering.";

@@ -57,8 +57,9 @@
         </div>
 
         <div class="col-md-4 mb-3">
-            <label asp-for="MaxHeightMm" class="form-label">Maks. højde (mm)</label>
+            <label asp-for="MaxHeightMm" class="form-label">Maks. samlet pallehøjde (mm)</label>
             <input asp-for="MaxHeightMm" type="number" min="1" class="form-control" />
+            <div class="form-text">Grænsen omfatter pallens egen højde og elementerne ovenpå.</div>
             <span asp-validation-for="MaxHeightMm" class="text-danger"></span>
         </div>
     </div>

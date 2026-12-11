@@ -1,8 +1,8 @@
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
-/// Provisional UI defaults. Transport values model a medium cargo van; product-specific
-/// load limits remain unrestricted until product data or group decisions provide them.
+/// Default values shown by the optimization form and applied when a field is left empty.
+/// Optional product-specific limits remain disabled when their setting is null.
 /// </summary>
 public static class PalletOptimizationDefaults
 {
@@ -20,8 +20,8 @@ public static class PalletOptimizationDefaults
 }
 
 /// <summary>
-/// The subset of optimization settings used by the initial column-planning draft.
-/// Null limits are treated as unrestricted until UI defaults are finalized.
+/// Constraints and preferences used while generating a packing plan for one order.
+/// Null optional limits are treated as unrestricted.
 /// </summary>
 public sealed record PalletOptimizationSettings
 {

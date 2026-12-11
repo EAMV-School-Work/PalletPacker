@@ -33,14 +33,17 @@
         <div class="col-md-4 mb-3">
             <label asp-for="LengthMm" class="form-label">Længde (mm)</label>
             <input asp-for="LengthMm" type="number" min="1" class="form-control" />
+            <span asp-validation-for="LengthMm" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="WidthMm" class="form-label">Bredde (mm)</label>
             <input asp-for="WidthMm" type="number" min="1" class="form-control" />
+            <span asp-validation-for="WidthMm" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="HeightMm" class="form-label">Højde (mm)</label>
             <input asp-for="HeightMm" type="number" min="1" class="form-control" />
+            <span asp-validation-for="HeightMm" class="text-danger"></span>
         </div>
     </div>
 
@@ -48,20 +51,25 @@
         <div class="col-md-4 mb-3">
             <label asp-for="OwnWeightKg" class="form-label">Egenvægt (kg)</label>
             <input asp-for="OwnWeightKg" type="number" min="0" step="0.01" class="form-control" />
+            <span asp-validation-for="OwnWeightKg" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="MaxWeightKg" class="form-label">Maks. vægt (kg)</label>
             <input asp-for="MaxWeightKg" type="number" min="0.01" step="0.01" class="form-control" />
+            <span asp-validation-for="MaxWeightKg" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
-            <label asp-for="MaxHeightMm" class="form-label">Maks. højde (mm)</label>
+            <label asp-for="MaxHeightMm" class="form-label">Maks. samlet pallehøjde (mm)</label>
             <input asp-for="MaxHeightMm" type="number" min="1" class="form-control" />
+            <span asp-validation-for="MaxHeightMm" class="text-danger"></span>
+            <div class="form-text">Grænsen omfatter pallens egen højde og elementerne ovenpå.</div>
         </div>
     </div>
 
     <div class="mb-3">
         <label asp-for="AllowedOverhangMm" class="form-label">Tilladt overmål (mm)</label>
         <input asp-for="AllowedOverhangMm" type="number" min="0" class="form-control" />
+        <span asp-validation-for="AllowedOverhangMm" class="text-danger"></span>
     </div>
 
     <div class="mb-3">

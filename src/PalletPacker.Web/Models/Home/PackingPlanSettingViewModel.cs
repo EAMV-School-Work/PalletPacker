@@ -14,7 +14,7 @@ public static class SavedPackingPlanSettingsMapper
         Limit("Maks. samlet pallehøjde", plan.MaxPackedPalletHeightMm, "mm"),
         Limit("Maks. pallelængde", plan.MaxPackedPalletLengthMm, "mm"),
         Limit("Maks. samlet pallevægt", plan.MaxPackedPalletWeightKg, "kg"),
-        Limit("Min. afstand mellem elementer", plan.MinElementSpacingMm, "mm", "Ikke angivet"),
+        Limit("Min. afstand mellem søjler", plan.MinElementSpacingMm, "mm", "Ikke angivet"),
         Limit("Maks. antal lag", plan.MaxLayers, "lag"),
         Limit("Maks. stablehøjde", plan.MaxStackingHeightMm, "mm"),
         Limit("Maks. vægt for stablet element", plan.MaxStackedElementWeightKg, "kg", "Slået fra"),

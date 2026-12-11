@@ -97,9 +97,9 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="Settings.MinElementSpacingMm" class="form-label">Min. afstand mellem elementer (mm)</label>
+                            <label asp-for="Settings.MinElementSpacingMm" class="form-label">Min. afstand mellem søjler (mm)</label>
                             <input asp-for="Settings.MinElementSpacingMm" type="number" min="0" step="1" placeholder="@PalletOptimizationDefaults.MinElementSpacingMm" class="form-control" />
-                            <div class="form-text">Standard: 0 mm.</div>
+                            <div class="form-text">Standard: 0 mm. Gælder mellem søjler på pallefladen; elementer stablet i samme søjle står direkte oven på hinanden.</div>
                         </div>
 
                         <div class="col-12 mt-4">
@@ -109,13 +109,13 @@
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxLayers" class="form-label">Maks. antal lag</label>
                             <input asp-for="Settings.MaxLayers" type="number" min="1" step="1" placeholder="@PalletOptimizationDefaults.MaxLayers" class="form-control" />
-                            <div class="form-text">Foreløbig standard: 6 lag.</div>
+                            <div class="form-text">Standard: 6 lag.</div>
                         </div>
 
                         <div class="col-md-6">
                             <label asp-for="Settings.MaxStackingHeightMm" class="form-label">Maks. stablingshøjde (mm)</label>
                             <input asp-for="Settings.MaxStackingHeightMm" type="number" min="1" step="1" placeholder="@PalletOptimizationDefaults.MaxStackingHeightMm" class="form-control" />
-                            <div class="form-text">Foreløbig standard: 1250 mm oven på pallen.</div>
+                            <div class="form-text">Standard: 1250 mm over pallen. Grænsen gælder kun elementer, der stables oven på et andet element.</div>
                         </div>
 
                         <div class="col-md-6">
