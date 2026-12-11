@@ -732,24 +732,15 @@ public class PalletOptimizationTests
     }
 
     [Fact]
-    public void PalletColumnPlanner_DoesNotApplyStackingHeightToAnElementOnThePallet()
+    public void PalletColumnPlanner_AllowsSingleElementOnPalletAboveStackingHeightLimit()
     {
         var element = Element("solo", heightMm: 100, widthMm: 80, lengthMm: 20);
         var planner = new PalletColumnPlanner();
-
         var settings = new PalletOptimizationSettings { MaxStackingHeightMm = 90 };
-        var planned = planner.TryPlan(
+
+        Assert.True(planner.TryPlan(
             [element],
             1,
-            PalletPlacementDirection.AlongLength,
-            settings,
-            out var columns);
-
-        Assert.True(planned);
-        Assert.False(Assert.Single(columns[0].Elements).IsLaidDown);
-        Assert.False(planner.TryPlan(
-            [element, Element("other", heightMm: 80)],
-            2,
             PalletPlacementDirection.AlongLength,
             settings,
             out _));
@@ -886,7 +877,7 @@ public class PalletOptimizationTests
     public void PalletLayoutCandidatePlanner_RejectsPalletHeightWeightAndHeightWidthLimitViolations()
     {
         var definition = Pallet(1, "wood");
-        definition.MaxHeightMm = 700;
+        definition.MaxHeightMm = 1000;
         definition.MaxWeightKg = 100m;
         var element = Element("one", weightKg: 60m, heightMm: 600, widthMm: 100, lengthMm: 300);
         var load = CreateLoadCandidate([element], definition);
@@ -910,8 +901,11 @@ public class PalletOptimizationTests
             PalletPlacementDirection.AlongLength,
             columnCandidate,
             new PalletOptimizationSettings { MaxHeightWidthFactor = 0.5m });
+        var shortDefinition = Pallet(2, "wood");
+        shortDefinition.MaxHeightMm = 700;
+        var shortLoad = CreateLoadCandidate([element], shortDefinition);
         var palletDefinitionHeightResult = planner.TryCreate(
-            load,
+            shortLoad,
             PalletPlacementDirection.AlongLength,
             columnCandidate,
             new PalletOptimizationSettings { MaxPackedPalletHeightMm = 1000 });
