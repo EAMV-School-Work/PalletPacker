@@ -9,7 +9,6 @@ public class Element
     public int LengthMm { get; set; }
     public int WidthMm { get; set; }
 
-    public string Series { get; set; } = "";
     public string? Mark { get; set; }
     public bool CanRotate { get; set; }
     public int MaxOtherElementsOnPallet { get; set; }

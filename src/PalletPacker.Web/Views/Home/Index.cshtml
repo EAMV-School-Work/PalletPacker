@@ -8,7 +8,7 @@
 <div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-12">
-            <form asp-action="Generate" asp-fragment="packing-result" method="post">
+            <form asp-action="Generate" method="post">
                 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <h1 class="display-5 mb-3">Palleoptimering</h1>
             <p class="lead mb-4">
@@ -57,12 +57,6 @@
                                                         System.Globalization.CultureInfo.GetCultureInfo("da-DK")) kg
                                                 </span>
                                             </span>
-                                            @if (!string.IsNullOrWhiteSpace(order.SeriesSummary))
-                                            {
-                                                <span class="d-block small text-body-secondary mt-1">
-                                                    Serie: @order.SeriesSummary
-                                                </span>
-                                            }
                                         </label>
                                     </div>
                                 }
@@ -187,10 +181,6 @@
 
             </form>
 
-            @if (Model.GenerationResult is { } result)
-            {
-                <partial name="_PackingPlanResult" model="result" />
-            }
         </div>
     </div>
 </div>

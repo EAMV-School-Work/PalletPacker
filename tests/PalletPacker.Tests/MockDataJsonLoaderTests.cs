@@ -50,7 +50,7 @@ public class MockDataJsonLoaderTests
         using var directory = new TemporaryDataDirectory();
         await directory.WriteAsync(
             "mock-elements.json",
-            """[{"id":"element-1","weightKg":25,"heightMm":100,"lengthMm":100,"widthMm":100,"series":"series-1","allowedPalletTypes":["unknown-type"],"canRotate":true,"maxOtherElementsOnPallet":0}]""");
+            """[{"id":"element-1","weightKg":25,"heightMm":100,"lengthMm":100,"widthMm":100,"allowedPalletTypes":["unknown-type"],"canRotate":true,"maxOtherElementsOnPallet":0}]""");
         await directory.WriteAsync(
             "mock-orders.json",
             """[{"id":"order-1","elementIds":["element-1"]}]""");
@@ -64,7 +64,7 @@ public class MockDataJsonLoaderTests
     {
         await directory.WriteAsync(
             "mock-elements.json",
-            """[{"id":"element-1","weightKg":25,"heightMm":100,"lengthMm":100,"widthMm":100,"series":"series-1","allowedPalletTypes":["wood-standard"],"canRotate":true,"maxOtherElementsOnPallet":0}]""");
+            """[{"id":"element-1","weightKg":25,"heightMm":100,"lengthMm":100,"widthMm":100,"allowedPalletTypes":["wood-standard"],"canRotate":true,"maxOtherElementsOnPallet":0}]""");
         await directory.WriteAsync(
             "mock-orders.json",
             """[{"id":"order-1","elementIds":["element-1"]}]""");

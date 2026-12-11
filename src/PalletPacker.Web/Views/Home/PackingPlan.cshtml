@@ -1,0 +1,35 @@
+@model PalletPacker.Web.Models.Home.HomeIndexViewModel
+
+@{
+    ViewData["Title"] = "Pakkeplan";
+}
+
+<div class="container py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h1 class="display-5 mb-1">Pakkeplan for @Model.GenerationResult?.OrderId</h1>
+            @if (Model.PackingPlanId is int planId && Model.PackingPlanCreatedAt is DateTime createdAt)
+            {
+                <p class="text-body-secondary mb-0">
+                    Plan #@planId &middot; Oprettet @createdAt.ToLocalTime().ToString("g")
+                </p>
+            }
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="PackingPlans" class="btn btn-outline-secondary">Alle pakkeplaner</a>
+            <a asp-action="Index" class="btn btn-outline-primary">Ny optimering</a>
+        </div>
+    </div>
+
+    @if (Model.GenerationResult is { } result)
+    {
+        <partial name="_PackingPlanResult" model="result" />
+    }
+    else
+    {
+        <div class="alert alert-info" role="status">
+            Der er ikke genereret en pakkeplan i denne visning endnu.
+            <a asp-action="Index" class="alert-link">Start en ny optimering</a> for at oprette et forslag.
+        </div>
+    }
+</div>

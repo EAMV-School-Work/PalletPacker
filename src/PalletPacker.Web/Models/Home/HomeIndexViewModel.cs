@@ -8,6 +8,8 @@ public sealed class HomeIndexViewModel
     public OptimizationSettingsViewModel Settings { get; init; } = new();
     public string? SelectedOrderId { get; init; }
     public OrderPackingPlanResultViewModel? GenerationResult { get; init; }
+    public int? PackingPlanId { get; init; }
+    public DateTime? PackingPlanCreatedAt { get; init; }
 }
 
 public sealed class OrderSelectionViewModel
@@ -15,7 +17,6 @@ public sealed class OrderSelectionViewModel
     public required string Id { get; init; }
     public int ElementCount { get; init; }
     public decimal TotalWeightKg { get; init; }
-    public required string SeriesSummary { get; init; }
 }
 
 public sealed class GeneratePackingPlanViewModel

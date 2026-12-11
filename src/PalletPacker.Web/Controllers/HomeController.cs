@@ -47,6 +47,7 @@ public class HomeController : Controller
 
         var definitions = await _dbContext.PalletDefinitions
             .AsNoTracking()
+            .Include(definition => definition.PalletType)
             .OrderBy(definition => definition.Id)
             .ToListAsync();
 
@@ -68,10 +69,65 @@ public class HomeController : Controller
         };
 
         var result = _planGenerator.Generate(order, definitions, settings);
-        return View("Index", await BuildIndexModelAsync(
-            order.Id,
-            input.Settings,
-            PackingPlanResultMapper.Map(result, order.Elements)));
+        var displayResult = PackingPlanResultMapper.Map(result, order.Elements);
+        var plan = PackingPlanPersistenceMapper.Create(
+            result,
+            displayResult,
+            definitions.ToDictionary(definition => definition.Id),
+            settings);
+
+        _dbContext.PackingPlans.Add(plan);
+        await _dbContext.SaveChangesAsync();
+
+        return RedirectToAction(nameof(PackingPlan), new { id = plan.PackingPlanId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PackingPlans()
+    {
+        var plans = await _dbContext.PackingPlans
+            .AsNoTracking()
+            .Include(plan => plan.Pallets)
+                .ThenInclude(pallet => pallet.Elements)
+            .Include(plan => plan.UnpackedElements)
+            .OrderByDescending(plan => plan.CreatedAt)
+            .ToListAsync();
+
+        var viewModels = plans.Select(plan => new PackingPlanListItemViewModel(
+                plan.PackingPlanId,
+                plan.OrderId,
+                plan.CreatedAt,
+                plan.IsComplete,
+                plan.Pallets.Any(pallet => pallet.RequiresManualPlacement),
+                plan.Pallets.Count,
+                plan.Pallets.Sum(pallet => pallet.Elements.Count) + plan.UnpackedElements.Count))
+            .ToArray();
+
+        return View(viewModels);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PackingPlan(int id)
+    {
+        var plan = await _dbContext.PackingPlans
+            .AsNoTracking()
+            .Include(packingPlan => packingPlan.Pallets)
+                .ThenInclude(pallet => pallet.Elements)
+            .Include(packingPlan => packingPlan.UnpackedElements)
+            .SingleOrDefaultAsync(packingPlan => packingPlan.PackingPlanId == id);
+
+        if (plan is null)
+        {
+            return NotFound();
+        }
+
+        return View(new HomeIndexViewModel
+        {
+            SelectedOrderId = plan.OrderId,
+            GenerationResult = PackingPlanResultMapper.Map(plan),
+            PackingPlanId = plan.PackingPlanId,
+            PackingPlanCreatedAt = plan.CreatedAt
+        });
     }
 
     private async Task<HomeIndexViewModel> BuildIndexModelAsync(
@@ -91,13 +147,7 @@ public class HomeController : Controller
             {
                 Id = order.Id,
                 ElementCount = order.Elements.Count,
-                TotalWeightKg = order.Elements.Sum(element => element.WeightKg),
-                SeriesSummary = string.Join(
-                    ", ",
-                    order.Elements
-                        .Select(element => element.Series)
-                        .Distinct()
-                        .OrderBy(series => series))
+                TotalWeightKg = order.Elements.Sum(element => element.WeightKg)
             }).ToArray(),
             SelectedOrderId = selectedOrderId,
             Settings = settings ?? new OptimizationSettingsViewModel(),

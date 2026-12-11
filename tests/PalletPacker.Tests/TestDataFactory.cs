@@ -11,7 +11,6 @@ internal static class TestDataFactory
         int heightMm = 100,
         int lengthMm = 100,
         int widthMm = 100,
-        string series = "series-1",
         List<string>? allowedPalletTypes = null,
         int maxOtherElementsOnPallet = 0,
         bool useNullAllowedPalletTypes = false)
@@ -23,7 +22,6 @@ internal static class TestDataFactory
             HeightMm = heightMm,
             LengthMm = lengthMm,
             WidthMm = widthMm,
-            Series = series,
             AllowedPalletTypes = useNullAllowedPalletTypes
                 ? null!
                 : allowedPalletTypes ?? [PalletTypeCatalog.StandardWood],
@@ -46,8 +44,7 @@ internal static class TestDataFactory
     public static Element Element(
         string id = "element-1",
         string palletTypeCode = PalletTypeCatalog.StandardWood,
-        decimal weightKg = 25m,
-        string series = "series-1")
+        decimal weightKg = 25m)
     {
         return new Element
         {
@@ -56,7 +53,6 @@ internal static class TestDataFactory
             HeightMm = 100,
             LengthMm = 100,
             WidthMm = 100,
-            Series = series,
             CanRotate = true,
             MaxOtherElementsOnPallet = 1,
             AllowedPalletTypes =
