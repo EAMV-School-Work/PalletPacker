@@ -18,11 +18,32 @@
         <div class="d-flex gap-2">
             <a asp-action="PackingPlans" class="btn btn-outline-secondary">Alle pakkeplaner</a>
             <a asp-action="Index" class="btn btn-outline-primary">Ny optimering</a>
+            @if (Model.PackingPlanId is int deletePlanId)
+            {
+                <form asp-action="DeletePackingPlan" method="post"
+                      onsubmit="return confirm('Vil du slette denne pakkeplan? Handlingen kan ikke fortrydes.');">
+                    <input type="hidden" name="id" value="@deletePlanId" />
+                    <button type="submit" class="btn btn-outline-danger">Slet plan</button>
+                </form>
+            }
         </div>
     </div>
 
     @if (Model.GenerationResult is { } result)
     {
+        <section class="card mb-4" aria-labelledby="saved-settings-heading">
+            <div class="card-header">
+                <h2 id="saved-settings-heading" class="h5 mb-0">Indstillinger brugt til planen</h2>
+            </div>
+            <dl class="row card-body mb-0">
+                @foreach (var setting in Model.PackingPlanSettings)
+                {
+                    <dt class="col-8 col-md-4">@setting.Name</dt>
+                    <dd class="col-4 col-md-2">@setting.Value</dd>
+                }
+            </dl>
+        </section>
+
         <partial name="_PackingPlanResult" model="result" />
     }
     else

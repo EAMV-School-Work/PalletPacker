@@ -13,6 +13,11 @@
         <a asp-action="Index" class="btn btn-primary">Ny optimering</a>
     </div>
 
+    @if (TempData["PackingPlanMessage"] is string message)
+    {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+
     @if (Model.Count == 0)
     {
         <div class="alert alert-info" role="status">
@@ -24,32 +29,39 @@
         <div class="list-group">
             @foreach (var plan in Model)
             {
-                <a asp-action="PackingPlan" asp-route-id="@plan.PackingPlanId"
-                   class="list-group-item list-group-item-action d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <span>
-                        <strong>@plan.OrderId</strong>
-                        <span class="d-block small text-body-secondary">
-                            Plan #@plan.PackingPlanId &middot; @plan.CreatedAt.ToLocalTime().ToString("g")
+                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <a asp-action="PackingPlan" asp-route-id="@plan.PackingPlanId"
+                       class="list-group-item-action flex-grow-1 text-decoration-none">
+                        <span>
+                            <strong>@plan.OrderId</strong>
+                            <span class="d-block small text-body-secondary">
+                                Plan #@plan.PackingPlanId &middot; @plan.CreatedAt.ToLocalTime().ToString("g")
+                            </span>
                         </span>
-                    </span>
-                    <span class="text-body-secondary">
-                        @plan.PalletCount @(plan.PalletCount == 1 ? "palle" : "paller")
-                        &middot; @plan.ElementCount @(plan.ElementCount == 1 ? "element" : "elementer")
-                        &middot;
-                        @if (!plan.IsComplete)
-                        {
-                            <span>Delvist forslag</span>
-                        }
-                        else if (plan.RequiresManualPlacement)
-                        {
-                            <span>Kræver manuel placering</span>
-                        }
-                        else
-                        {
-                            <span>Komplet</span>
-                        }
-                    </span>
-                </a>
+                        <span class="d-block text-body-secondary">
+                            @plan.PalletCount automatisk placerede @(plan.PalletCount == 1 ? "palle" : "paller")
+                            &middot; @plan.ElementCount @(plan.ElementCount == 1 ? "element" : "elementer")
+                            &middot;
+                            @if (!plan.IsComplete)
+                            {
+                                <span>Delvist forslag</span>
+                            }
+                            else if (plan.RequiresManualPlacement)
+                            {
+                                <span>Kræver manuel placering</span>
+                            }
+                            else
+                            {
+                                <span>Komplet</span>
+                            }
+                        </span>
+                    </a>
+                    <form asp-action="DeletePackingPlan" method="post"
+                          onsubmit="return confirm('Vil du slette denne pakkeplan? Handlingen kan ikke fortrydes.');">
+                        <input type="hidden" name="id" value="@plan.PackingPlanId" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Slet</button>
+                    </form>
+                </div>
             }
         </div>
     }

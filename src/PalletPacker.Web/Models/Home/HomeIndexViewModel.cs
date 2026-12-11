@@ -10,6 +10,8 @@ public sealed class HomeIndexViewModel
     public OrderPackingPlanResultViewModel? GenerationResult { get; init; }
     public int? PackingPlanId { get; init; }
     public DateTime? PackingPlanCreatedAt { get; init; }
+    public IReadOnlyList<PackingPlanSettingViewModel> PackingPlanSettings { get; init; } =
+        Array.Empty<PackingPlanSettingViewModel>();
 }
 
 public sealed class OrderSelectionViewModel

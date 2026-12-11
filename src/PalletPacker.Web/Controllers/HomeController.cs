@@ -99,7 +99,7 @@ public class HomeController : Controller
                 plan.CreatedAt,
                 plan.IsComplete,
                 plan.Pallets.Any(pallet => pallet.RequiresManualPlacement),
-                plan.Pallets.Count,
+                plan.Pallets.Count(pallet => !pallet.RequiresManualPlacement),
                 plan.Pallets.Sum(pallet => pallet.Elements.Count) + plan.UnpackedElements.Count))
             .ToArray();
 
@@ -126,8 +126,31 @@ public class HomeController : Controller
             SelectedOrderId = plan.OrderId,
             GenerationResult = PackingPlanResultMapper.Map(plan),
             PackingPlanId = plan.PackingPlanId,
-            PackingPlanCreatedAt = plan.CreatedAt
+            PackingPlanCreatedAt = plan.CreatedAt,
+            PackingPlanSettings = SavedPackingPlanSettingsMapper.Map(plan)
         });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeletePackingPlan(int id)
+    {
+        var plan = await _dbContext.PackingPlans
+            .Include(packingPlan => packingPlan.Pallets)
+                .ThenInclude(pallet => pallet.Elements)
+            .Include(packingPlan => packingPlan.UnpackedElements)
+            .SingleOrDefaultAsync(packingPlan => packingPlan.PackingPlanId == id);
+
+        if (plan is null)
+        {
+            return NotFound();
+        }
+
+        _dbContext.PackingPlans.Remove(plan);
+        await _dbContext.SaveChangesAsync();
+
+        TempData["PackingPlanMessage"] = $"Pakkeplan #{id} er slettet.";
+        return RedirectToAction(nameof(PackingPlans));
     }
 
     private async Task<HomeIndexViewModel> BuildIndexModelAsync(
