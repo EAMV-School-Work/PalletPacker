@@ -5,8 +5,8 @@ namespace PalletPacker.Core.Optimization;
 public static class ElementPackingGroupBuilder
 {
     /// <summary>
-    /// Groups marked elements by their trimmed, case-sensitive mark. Elements without a
-    /// meaningful mark each become their own group.
+    /// Creates one packing group per element. A mark is retained as affinity metadata; it
+    /// does not make all elements with that mark an indivisible group.
     /// </summary>
     public static IReadOnlyList<ElementPackingGroup> Build(IEnumerable<Element> elements)
     {
@@ -18,7 +18,6 @@ public static class ElementPackingGroupBuilder
             throw new ArgumentException("Element lists cannot contain null entries.", nameof(elements));
         }
 
-        var markedGroups = new Dictionary<string, List<Element>>(StringComparer.Ordinal);
         var groups = new List<ElementPackingGroup>();
 
         foreach (var element in source.OrderBy(element => element.Id, StringComparer.Ordinal))
@@ -26,25 +25,8 @@ public static class ElementPackingGroupBuilder
             var mark = string.IsNullOrWhiteSpace(element.Mark)
                 ? null
                 : element.Mark.Trim();
-
-            if (mark is null)
-            {
-                groups.Add(new ElementPackingGroup(null, [element]));
-                continue;
-            }
-
-            if (!markedGroups.TryGetValue(mark, out var markedElements))
-            {
-                markedElements = [];
-                markedGroups.Add(mark, markedElements);
-            }
-
-            markedElements.Add(element);
+            groups.Add(new ElementPackingGroup(mark, [element]));
         }
-
-        groups.AddRange(markedGroups
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => new ElementPackingGroup(pair.Key, pair.Value)));
 
         return groups
             .OrderBy(group => group.Mark is null ? 0 : 1)

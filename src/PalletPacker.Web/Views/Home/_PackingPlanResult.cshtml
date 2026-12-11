@@ -3,7 +3,7 @@
 
 @{
     var culture = CultureInfo.GetCultureInfo("da-DK");
-    var palletCount = Model.Pallets.Count;
+    var palletCount = Model.Pallets.Count(pallet => !pallet.RequiresManualPlacement);
     var resultClass = Model.TotalElementCount == 0 ? "alert-secondary"
         : Model.IsComplete && !Model.RequiresManualPlacement ? "alert-success" : "alert-warning";
 }
@@ -22,7 +22,7 @@
                 <strong>Ingen elementer blev placeret automatisk.</strong>
                 @if (Model.RequiresManualPlacement)
                 {
-                    <span>@Model.ManualPlacementElementCount elementer er foreslået til manuel placering på @Model.Pallets.Count(pallet => pallet.RequiresManualPlacement) paller.</span>
+                    <span>@Model.ManualPlacementElementCount elementer anbefales til manuel placering på palletypen @string.Join(", ", Model.ManualRecommendationTypeNames).</span>
                 }
             }
             else
@@ -32,7 +32,7 @@
                     @(Model.TotalElementCount == 1 ? "element placeret automatisk." : "elementer placeret automatisk.")
                     @if (Model.RequiresManualPlacement)
                     {
-                        <span>@Model.ManualPlacementElementCount elementer foreslået til manuel placering på @Model.Pallets.Count(pallet => pallet.RequiresManualPlacement) paller.</span>
+                        <span>@Model.ManualPlacementElementCount elementer anbefales til manuel placering på palletypen @string.Join(", ", Model.ManualRecommendationTypeNames).</span>
                     }
                     else if (Model.UnpackedElementCount == 0)
                     {
@@ -52,17 +52,10 @@
                     @foreach (var group in Model.UnpackedGroups)
                     {
                         <li class="border-top pt-2 mt-2 text-break">
-                            @if (group.Mark is not null)
-                            {
-                                <strong>Mærke @group.Mark</strong>
-                                <div>
-                                    @string.Join(", ", group.ElementIds)@(group.ElementIds.Count > 1 ? " skal på samme palle." : "")
-                                </div>
-                            }
-                            else
-                            {
-                                <strong>@group.ElementIds[0]</strong>
-                            }
+                            <strong>@group.Title (@group.Elements.Count)</strong>
+                            <div class="small text-body-secondary">
+                                Elementer: @string.Join(", ", group.ElementIds)
+                            </div>
                             <p class="mb-0">@group.Reason</p>
                         </li>
                     }
@@ -85,15 +78,15 @@
                 var headingId = $"packed-pallet-{pallet.SequenceNumber}";
 
                 <article class="border rounded p-3 p-md-4" aria-labelledby="@headingId">
-                    <h3 id="@headingId" class="h5 text-break">Palle @pallet.SequenceNumber &middot; @pallet.PalletDefinitionName</h3>
                     @if (pallet.RequiresManualPlacement)
                     {
+                        <h3 id="@headingId" class="h5 text-break">Manuel anbefaling &middot; @pallet.PalletDefinitionName</h3>
                         <p class="alert alert-info" role="note">
                             <strong>Manuel placering.</strong>
-                            Programmet foreslår denne palle til elementerne, men beregner ikke deres placering.
-                            En pakkemedarbejder skal selv vurdere og placere dem.
+                            Programmet anbefaler denne palletype til elementerne, men beregner hverken antal paller eller placering.
+                            En pakkemedarbejder skal selv vurdere fordelingen og placere dem.
                         </p>
-                        <p class="mb-1">Elementer foreslået til denne palle</p>
+                        <p class="mb-1">Elementer anbefalet til denne palletype</p>
                         <ul class="mb-3">
                             @foreach (var elementId in pallet.ManualElementIds)
                             {
@@ -103,6 +96,7 @@
                     }
                     else
                     {
+                    <h3 id="@headingId" class="h5 text-break">Palle @pallet.SequenceNumber &middot; @pallet.PalletDefinitionName</h3>
                     <p class="mb-1">
                         @pallet.ElementCount @(pallet.ElementCount == 1 ? "element" : $"elementer i {pallet.Columns.Count} {(pallet.Columns.Count == 1 ? "søjle" : "søjler")}")
                         &middot; @pallet.Direction

@@ -3,8 +3,8 @@ using PalletPacker.Core.Entities;
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
-/// Elements in one group must be assigned to the same pallet. Unmarked elements form
-/// individual groups so they remain independently placeable.
+/// A pre-processing unit containing one element. Mark is affinity metadata used when
+/// selecting among compatible pallet loads; it does not bind matching elements together.
 /// </summary>
 public sealed record ElementPackingGroup(
     string? Mark,

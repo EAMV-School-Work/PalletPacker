@@ -3,9 +3,9 @@ using PalletPacker.Core.Entities;
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
-/// Generates a deterministic first-draft plan for one order. It keeps marked groups
-/// together, respects pallet eligibility and item-count rules, and only retains pallet
-/// additions for which at least one complete column layout fits.
+/// Generates a deterministic first-draft plan for one order. It prefers adding marked
+/// elements to loads containing the same mark, respects pallet eligibility and item-count
+/// rules, and only retains additions for which at least one complete column layout fits.
 /// </summary>
 public sealed class OrderPackingPlanGenerator
 {
@@ -43,13 +43,17 @@ public sealed class OrderPackingPlanGenerator
             .Where(unit => unit.IsPlaceable)
             .OrderBy(unit => unit.EligiblePalletDefinitions.Count)
             .ThenByDescending(unit => unit.Elements.Count)
+            // Place items with the tightest per-pallet item-count limit first. This gives
+            // similarly marked, constrained items a chance to share a pallet before more
+            // flexible items consume their remaining capacity.
+            .ThenBy(unit => unit.Elements.Min(element => element.MaxOtherElementsOnPallet))
             .ThenBy(unit => unit.Group.Mark is null ? 0 : 1)
             .ThenBy(unit => unit.Group.Mark, StringComparer.Ordinal)
             .ThenBy(unit => unit.Elements[0].Id, StringComparer.Ordinal)
             .ToArray();
 
         var packedLoads = new List<PackedPalletPlanCandidate>();
-        var manualPallets = new List<ManualPalletCandidate>();
+        var manualRecommendations = new List<ManualPalletCandidate>();
 
         foreach (var unit in units)
         {
@@ -59,10 +63,12 @@ public sealed class OrderPackingPlanGenerator
                     .Select((load, index) => new
                     {
                         Index = index,
+                        MarkAffinityRank = GetMarkAffinityRank(load.Load.Elements, unit.Group.Mark),
                         Attempt = TryCreateCandidate(load.Load.Units.Append(unit).ToArray(), load.Load.PalletDefinition, settings)
                     })
                     .Where(attempt => attempt.Attempt.Candidate is not null)
-                    .OrderByDescending(attempt => attempt.Attempt.Candidate!.Layout.Load.PalletDefinition.SelectionWeight)
+                    .OrderBy(attempt => attempt.MarkAffinityRank)
+                    .ThenBy(attempt => attempt.Attempt.Candidate!.Layout.Load.PalletDefinition.SelectionWeight)
                     .ThenByDescending(attempt => attempt.Attempt.Candidate!.Layout.Load.Elements.Count)
                     .ThenBy(attempt => GetCandidateScore(attempt.Attempt.Candidate!.Layout), CandidateScoreComparer.Instance)
                     .ToArray();
@@ -79,40 +85,52 @@ public sealed class OrderPackingPlanGenerator
                 .Where(definition => definition.PalletTypeCode != PalletTypeCatalog.AFrame)
                 .ToArray();
             var attempts = automaticDefinitions
-                .OrderByDescending(definition => definition.SelectionWeight)
+                .OrderBy(definition => definition.SelectionWeight)
                 .ThenBy(definition => definition.Id)
                 .Select(definition => TryCreateCandidate([unit], definition, settings))
                 .ToArray();
             var newLoad = attempts
                 .Where(attempt => attempt.Candidate is not null)
                 .OrderBy(attempt => attempt.Candidate!.Layout.ColumnCandidate.HasLaidDownElement)
-                .ThenByDescending(attempt => attempt.Candidate!.Layout.Load.PalletDefinition.SelectionWeight)
+                .ThenBy(attempt => attempt.Candidate!.Layout.Load.PalletDefinition.SelectionWeight)
                 .ThenBy(attempt => GetCandidateScore(attempt.Candidate!.Layout), CandidateScoreComparer.Instance)
                 .Select(attempt => attempt.Candidate)
                 .FirstOrDefault();
 
             if (newLoad is null)
             {
-                var manualCandidate = TryAddToManualPallet(unit, manualPallets, settings);
+                var manualCandidate = TryAddToManualRecommendation(unit, manualRecommendations);
                 if (manualCandidate is not null)
                 {
                     if (manualCandidate.IsNew)
                     {
-                        manualPallets.Add(manualCandidate.Candidate);
+                        manualRecommendations.Add(manualCandidate.Candidate);
                     }
                     else
                     {
-                        manualPallets[manualCandidate.Index] = manualCandidate.Candidate;
+                        manualRecommendations[manualCandidate.Index] = manualCandidate.Candidate;
                     }
 
                     continue;
                 }
 
+                var failureBlockers = attempts
+                    .SelectMany(attempt => attempt.Blockers)
+                    .GroupBy(blocker => (blocker.Kind, blocker.PalletDefinitionName))
+                    .Select(group => group.First())
+                    .ToArray();
+                var primaryFailureKind = failureBlockers
+                    .GroupBy(blocker => blocker.Kind)
+                    .OrderByDescending(group => group.Count())
+                    .ThenBy(group => group.Key)
+                    .Select(group => (PackingFailureKind?)group.Key)
+                    .FirstOrDefault();
                 var failure = attempts.FirstOrDefault(attempt => !string.IsNullOrWhiteSpace(attempt.Reason));
                 unpacked.AddRange(DescribeFailure(
                     unit,
-                    failure?.Reason ?? "No legal column arrangement could be made under the current stacking settings.",
-                    failure?.FailureKind ?? PackingFailureKind.Stacking));
+                    failure?.Reason ?? "Ingen lovlig søjleopstilling kunne laves med de aktuelle regler for stabling og orientering.",
+                    primaryFailureKind ?? failure?.FailureKind ?? PackingFailureKind.Stacking,
+                    failureBlockers));
                 continue;
             }
 
@@ -121,7 +139,7 @@ public sealed class OrderPackingPlanGenerator
 
         var pallets = packedLoads
             .Select((candidate, index) => ToPackedPalletPlan(index + 1, candidate.Layout))
-            .Concat(manualPallets.Select((candidate, index) => ToManualPalletPlan(
+            .Concat(manualRecommendations.Select((candidate, index) => ToManualPalletPlan(
                 packedLoads.Count + index + 1,
                 candidate)))
             .ToArray();
@@ -129,68 +147,70 @@ public sealed class OrderPackingPlanGenerator
         return new OrderPackingPlanResult(order.Id, pallets, unpacked);
     }
 
-    private static ManualPalletAddition? TryAddToManualPallet(
+    private static ManualPalletAddition? TryAddToManualRecommendation(
         PalletPackingUnit unit,
-        IReadOnlyList<ManualPalletCandidate> manualPallets,
-        PalletOptimizationSettings settings)
+        IReadOnlyList<ManualPalletCandidate> manualRecommendations)
     {
         var definitions = unit.EligiblePalletDefinitions
             .Where(definition => definition.PalletTypeCode == PalletTypeCatalog.AFrame)
-            .OrderByDescending(definition => definition.SelectionWeight)
+            .OrderBy(definition => definition.SelectionWeight)
             .ThenBy(definition => definition.Id)
             .ToArray();
 
+        foreach (var existing in manualRecommendations.Select((candidate, index) => (candidate, index)))
+        {
+            var definition = definitions.FirstOrDefault(candidate =>
+                candidate.PalletTypeCode == existing.candidate.Definition.PalletTypeCode);
+            if (definition is not null)
+            {
+                // This list recommends a pallet type for manual handling. It is not a
+                // claim that these elements fit together on one physical pallet.
+                var combinedUnits = existing.candidate.Units.Append(unit).ToArray();
+                return new ManualPalletAddition(
+                    new ManualPalletCandidate(existing.candidate.Definition, combinedUnits),
+                    existing.index,
+                    false);
+            }
+        }
+
         foreach (var definition in definitions)
         {
-            if (!unit.MustBeAlone)
-            {
-                for (var index = 0; index < manualPallets.Count; index++)
-                {
-                    var existing = manualPallets[index];
-                    if (existing.Definition.Id != definition.Id)
-                    {
-                        continue;
-                    }
-
-                    var combinedUnits = existing.Units.Append(unit).ToArray();
-                    if (CanSuggestManualPallet(combinedUnits, definition, settings))
-                    {
-                        return new ManualPalletAddition(
-                            new ManualPalletCandidate(definition, combinedUnits),
-                            index,
-                            false);
-                    }
-                }
-            }
-
-            if (CanSuggestManualPallet([unit], definition, settings))
-            {
-                return new ManualPalletAddition(
-                    new ManualPalletCandidate(definition, [unit]),
-                    -1,
-                    true);
-            }
+            return new ManualPalletAddition(
+                new ManualPalletCandidate(definition, [unit]),
+                -1,
+                true);
         }
 
         return null;
     }
 
-    private static bool CanSuggestManualPallet(
-        IReadOnlyList<PalletPackingUnit> units,
-        PalletDefinition definition,
-        PalletOptimizationSettings settings)
+    /// <summary>
+    /// Prefers matching marks, then unmarked loads, before loads carrying other marks.
+    /// This is a deterministic affinity preference, not a hard compatibility rule.
+    /// </summary>
+    private static int GetMarkAffinityRank(IEnumerable<Element> existingElements, string? incomingMark)
     {
-        if (!PalletLoadCandidateBuilder.TryCreate(units, definition).IsValid)
+        var existingMarks = existingElements
+            .Select(element => NormalizeMark(element.Mark))
+            .Where(mark => mark is not null)
+            .ToHashSet(StringComparer.Ordinal);
+        var normalizedIncomingMark = NormalizeMark(incomingMark);
+
+        if (normalizedIncomingMark is null)
         {
-            return false;
+            return existingMarks.Count == 0 ? 0 : 1;
         }
 
-        var totalWeightKg = definition.OwnWeightKg + units.Sum(unit => unit.Elements.Sum(element => element.WeightKg));
-        var maxWeightKg = settings.MaxPackedPalletWeightKg is decimal configuredMax
-            ? Math.Min(configuredMax, definition.MaxWeightKg)
-            : definition.MaxWeightKg;
-        return totalWeightKg <= maxWeightKg;
+        if (existingMarks.Contains(normalizedIncomingMark))
+        {
+            return 0;
+        }
+
+        return existingMarks.Count == 0 ? 1 : 2;
     }
+
+    private static string? NormalizeMark(string? mark) =>
+        string.IsNullOrWhiteSpace(mark) ? null : mark.Trim();
 
     private static PackedPalletPlan ToManualPalletPlan(int sequenceNumber, ManualPalletCandidate candidate)
     {
@@ -215,11 +235,13 @@ public sealed class OrderPackingPlanGenerator
     private static IEnumerable<UnpackedElementFailure> DescribeFailure(
         PalletPackingUnit unit,
         string reason,
-        PackingFailureKind kind) =>
+        PackingFailureKind kind,
+        IReadOnlyList<PackingFailureDetail>? blockers = null) =>
         unit.Elements.Select(element => new UnpackedElementFailure(element.Id, reason)
         {
             Mark = unit.Group.Mark,
-            Kind = kind
+            Kind = kind,
+            Blockers = blockers ?? Array.Empty<PackingFailureDetail>()
         });
 
     private CandidateAttempt TryCreateCandidate(
@@ -230,16 +252,20 @@ public sealed class OrderPackingPlanGenerator
         var loadResult = PalletLoadCandidateBuilder.TryCreate(units, definition);
         if (loadResult.Candidate is null)
         {
-            return CandidateAttempt.Failure(loadResult.Reason!);
+            return CandidateAttempt.Failure(
+                loadResult.Reason!,
+                PackingFailureKind.Layout,
+                [new PackingFailureDetail(PackingFailureKind.Layout, loadResult.Reason!, definition.Name)]);
         }
 
+        var rejectedPlacements = new List<PackingFailureDetail>();
         var columnCandidates = Enum.GetValues<PalletPlacementDirection>()
             .SelectMany(direction => _columnCandidatePlanner
-                .CreateCandidates(loadResult.Candidate, direction, settings)
+                .CreateCandidates(loadResult.Candidate, direction, settings, rejectedPlacements: rejectedPlacements)
                 .Select(columns => (Direction: direction, Columns: columns)))
             .ToArray();
 
-        PalletLayoutCandidateBuildResult? firstLayoutFailure = null;
+        var layoutFailures = new List<PackingFailureDetail>();
         foreach (var orientationGroup in columnCandidates
                      .GroupBy(candidate => candidate.Columns.HasLaidDownElement)
                      .OrderBy(group => group.Key))
@@ -256,9 +282,10 @@ public sealed class OrderPackingPlanGenerator
                 {
                     layouts.Add(result.Candidate);
                 }
-                else if (!string.IsNullOrWhiteSpace(result.Reason))
+                else if (result.Failures.Count > 0)
                 {
-                    firstLayoutFailure ??= result;
+                    layoutFailures.AddRange(result.Failures.Select(failure =>
+                        failure with { PalletDefinitionName = definition.Name }));
                 }
             }
 
@@ -269,16 +296,55 @@ public sealed class OrderPackingPlanGenerator
             }
         }
 
-        if (firstLayoutFailure is not null)
+        if (layoutFailures.Count > 0)
         {
-            return CandidateAttempt.Failure(firstLayoutFailure.Reason!, firstLayoutFailure.FailureKind);
+            var distinctFailures = layoutFailures
+                .GroupBy(failure => (failure.Kind, failure.PalletDefinitionName))
+                .Select(group => group.First())
+                .ToArray();
+            return CandidateAttempt.Failure(
+                distinctFailures[0].Message,
+                distinctFailures[0].Kind,
+                distinctFailures);
         }
 
         return columnCandidates.Length == 0
             ? CandidateAttempt.Failure(
-                "No legal column arrangement could be made under the current stacking settings.",
-                PackingFailureKind.Stacking)
-            : CandidateAttempt.Failure("No column arrangement fits this pallet's dimensions and configured limits.");
+                DescribeNoColumnArrangement(loadResult.Candidate, settings, rejectedPlacements),
+                rejectedPlacements.FirstOrDefault()?.Kind ?? PackingFailureKind.Stacking,
+                (rejectedPlacements.Count == 0
+                    ? [new PackingFailureDetail(
+                        PackingFailureKind.Stacking,
+                        DescribeNoColumnArrangement(loadResult.Candidate, settings, rejectedPlacements))]
+                    : rejectedPlacements)
+                    .Select(failure => failure with { PalletDefinitionName = definition.Name })
+                    .ToArray())
+            : CandidateAttempt.Failure(
+                "Ingen søjleopstilling kunne overholde pallens mål og indstillinger.",
+                PackingFailureKind.Layout,
+                [new PackingFailureDetail(PackingFailureKind.Layout,
+                    "Ingen søjleopstilling kunne overholde pallens mål og indstillinger.", definition.Name)]);
+    }
+
+    private static string DescribeNoColumnArrangement(
+        PalletLoadCandidate load,
+        PalletOptimizationSettings settings,
+        IReadOnlyList<PackingFailureDetail> rejectedPlacements)
+    {
+        if (rejectedPlacements.Count > 0)
+        {
+            return rejectedPlacements[0].Message;
+        }
+
+        var activeConstraints = new List<string>();
+        if (settings.MaxLayers is int maxLayers) activeConstraints.Add($"maks. {maxLayers} lag");
+        if (settings.MaxStackedElementWeightKg is decimal maxWeight) activeConstraints.Add($"maks. {maxWeight:0.##} kg for et stablet element");
+        if (settings.MaxStackWeightPercentOfElementOwnWeight is decimal maxPercent) activeConstraints.Add($"maks. {maxPercent:0.##}% vægt oven på hvert element");
+        if (settings.MaxTotalStackedElementOverhangPercent is decimal maxOverhang) activeConstraints.Add($"maks. {maxOverhang:0.##}% samlet overmål mellem stablede elementer");
+
+        return activeConstraints.Count == 0
+            ? "Ingen lovlig søjleopstilling kunne laves med de aktuelle regler for stabling og orientering."
+            : $"Ingen lovlig søjleopstilling kunne laves. Algoritmen afprøvede indstillingerne: {string.Join(", ", activeConstraints)}.";
     }
 
     private static CandidateScore GetCandidateScore(PalletLayoutCandidate layout)
@@ -340,13 +406,17 @@ public sealed class OrderPackingPlanGenerator
     private sealed record CandidateAttempt(
         PackedPalletPlanCandidate? Candidate,
         string? Reason,
-        PackingFailureKind FailureKind)
+        PackingFailureKind FailureKind,
+        IReadOnlyList<PackingFailureDetail> Blockers)
     {
         public static CandidateAttempt Success(PackedPalletPlanCandidate candidate) =>
-            new(candidate, null, PackingFailureKind.Layout);
+            new(candidate, null, PackingFailureKind.Layout, Array.Empty<PackingFailureDetail>());
 
-        public static CandidateAttempt Failure(string reason, PackingFailureKind kind = PackingFailureKind.Layout) =>
-            new(null, reason, kind);
+        public static CandidateAttempt Failure(
+            string reason,
+            PackingFailureKind kind = PackingFailureKind.Layout,
+            IReadOnlyList<PackingFailureDetail>? blockers = null) =>
+            new(null, reason, kind, blockers ?? [new PackingFailureDetail(kind, reason)]);
     }
 
     private readonly record struct CandidateScore(

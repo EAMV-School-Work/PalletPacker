@@ -72,8 +72,9 @@
     </div>
 
     <div class="mb-3">
-        <label asp-for="SelectionWeight" class="form-label">Vægtning</label>
+        <label asp-for="SelectionWeight" class="form-label">Palleomkostning</label>
         <input asp-for="SelectionWeight" type="number" min="0.01" step="0.01" class="form-control" />
+        <div class="form-text">Lavere værdi foretrækkes, når flere palletyper kan bruges.</div>
         <span asp-validation-for="SelectionWeight" class="text-danger"></span>
     </div>
 

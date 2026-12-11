@@ -8,6 +8,7 @@ public static class PalletLoadCompatibility
 {
     /// <summary>
     /// Checks hard pallet-level rules before the combined elements are passed to column planning.
+    /// Marks do not make a load indivisible; matching marks are handled as a placement preference.
     /// </summary>
     public static PalletLoadCompatibilityResult Check(
         IReadOnlyList<PalletPackingUnit> unitsAlreadyAssigned,

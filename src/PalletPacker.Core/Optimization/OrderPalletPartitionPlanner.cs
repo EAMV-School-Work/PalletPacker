@@ -17,6 +17,7 @@ public sealed class OrderPalletPartitionPlanner
             .Where(unit => unit.IsPlaceable)
             .OrderBy(unit => unit.EligiblePalletDefinitions.Count)
             .ThenByDescending(unit => unit.Elements.Count)
+            .ThenBy(unit => unit.Elements.Min(element => element.MaxOtherElementsOnPallet))
             .ThenBy(unit => unit.Group.Mark is null ? 0 : 1)
             .ThenBy(unit => unit.Group.Mark, StringComparer.Ordinal)
             .ThenBy(unit => unit.Elements[0].Id, StringComparer.Ordinal)
@@ -46,7 +47,7 @@ public sealed class OrderPalletPartitionPlanner
                     candidate.LoadIndex,
                     Load = candidate.Result.Candidate!
                 })
-                .OrderByDescending(candidate => candidate.Load.PalletDefinition.SelectionWeight)
+                .OrderBy(candidate => candidate.Load.PalletDefinition.SelectionWeight)
                 .ThenByDescending(candidate => candidate.Load.Elements.Count)
                 .ThenBy(candidate => candidate.Load.PalletDefinition.Id)
                 .FirstOrDefault();
@@ -88,7 +89,7 @@ public sealed class OrderPalletPartitionPlanner
                         PalletLoadCompatibility.Check([unit], otherUnit, candidate).IsCompatible)
             })
             .OrderByDescending(candidate => candidate.CompatibleRemainingUnitCount)
-            .ThenByDescending(candidate => candidate.Definition.SelectionWeight)
+            .ThenBy(candidate => candidate.Definition.SelectionWeight)
             .ThenBy(candidate => candidate.Definition.Id)
             .Select(candidate => candidate.Definition)
             .First();

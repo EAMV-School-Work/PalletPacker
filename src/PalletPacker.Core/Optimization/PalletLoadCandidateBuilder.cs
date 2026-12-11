@@ -6,7 +6,7 @@ public static class PalletLoadCandidateBuilder
 {
     /// <summary>
     /// Checks hard pallet-level rules in order and only creates a load for column planning
-    /// if every marked group and element-count constraint is satisfied.
+    /// if each assigned element is eligible and its element-count constraint is satisfied.
     /// </summary>
     public static PalletLoadCandidateBuildResult TryCreate(
         IReadOnlyList<PalletPackingUnit> units,

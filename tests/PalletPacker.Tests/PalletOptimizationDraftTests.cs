@@ -6,7 +6,7 @@ namespace PalletPacker.Tests;
 public class PalletOptimizationDraftTests
 {
     [Fact]
-    public void ElementPackingGroupBuilder_GroupsMatchingMarksAndKeepsUnmarkedElementsSeparate()
+    public void ElementPackingGroupBuilder_CreatesOneUnitPerElementAndRetainsNormalizedMarks()
     {
         var groups = ElementPackingGroupBuilder.Build(
         [
@@ -17,21 +17,11 @@ public class PalletOptimizationDraftTests
             Element("e", mark: "   ")
         ]);
 
-        Assert.Equal(4, groups.Count);
-        Assert.Collection(
-            groups,
-            unmarked => Assert.Null(unmarked.Mark),
-            unmarked => Assert.Null(unmarked.Mark),
-            upperCaseMark =>
-            {
-                Assert.Equal("Batch-1", upperCaseMark.Mark);
-                Assert.Equal(["b", "d"], upperCaseMark.Elements.Select(element => element.Id));
-            },
-            lowerCaseMark =>
-            {
-                Assert.Equal("batch-1", lowerCaseMark.Mark);
-                Assert.Equal("c", Assert.Single(lowerCaseMark.Elements).Id);
-            });
+        Assert.Equal(5, groups.Count);
+        Assert.Equal(["a", "e", "b", "d", "c"],
+            groups.Select(group => Assert.Single(group.Elements).Id));
+        Assert.Equal([null, null, "Batch-1", "Batch-1", "batch-1"],
+            groups.Select(group => group.Mark));
     }
 
     [Fact]
@@ -42,7 +32,7 @@ public class PalletOptimizationDraftTests
     }
 
     [Fact]
-    public void OrderPackingPreprocessor_BuildsMarkedUnitsAndFindsTheirCommonPalletType()
+    public void OrderPackingPreprocessor_FindsEligiblePalletsPerElementInsteadOfPerMark()
     {
         var aFrame = Pallet(1, "a-frame");
         var wood = Pallet(2, "wood");
@@ -59,15 +49,17 @@ public class PalletOptimizationDraftTests
 
         var preparation = OrderPackingPreprocessor.Prepare(order, [aFrame, wood]);
 
-        Assert.Equal(2, preparation.Units.Count);
-        var markedUnit = Assert.Single(preparation.Units, unit => unit.Group.Mark == "A");
-        Assert.Equal([aFrame.Id], markedUnit.EligiblePalletDefinitions.Select(definition => definition.Id));
-        Assert.Equal(2, markedUnit.Elements.Count);
+        Assert.Equal(3, preparation.Units.Count);
+        var firstMarkedUnit = Assert.Single(preparation.Units, unit => unit.Elements[0].Id == "marked-1");
+        Assert.Equal([aFrame.Id, wood.Id], firstMarkedUnit.EligiblePalletDefinitions.Select(definition => definition.Id));
+        var secondMarkedUnit = Assert.Single(preparation.Units, unit => unit.Elements[0].Id == "marked-2");
+        Assert.Equal([aFrame.Id], secondMarkedUnit.EligiblePalletDefinitions.Select(definition => definition.Id));
+        Assert.All(preparation.Units, unit => Assert.Single(unit.Elements));
         Assert.Empty(preparation.UnplaceableUnits);
     }
 
     [Fact]
-    public void OrderPackingPreprocessor_FlagsMarkedGroupThatConflictsWithSoloConstraint()
+    public void OrderPackingPreprocessor_DoesNotApplySoloConstraintToOtherElementsWithSameMark()
     {
         var order = new Order
         {
@@ -81,8 +73,11 @@ public class PalletOptimizationDraftTests
 
         var preparation = OrderPackingPreprocessor.Prepare(order, [Pallet(1, "wood")]);
 
-        var unplaceable = Assert.Single(preparation.UnplaceableUnits);
-        Assert.Contains("cannot share a pallet", Assert.Single(unplaceable.Issues));
+        Assert.Empty(preparation.UnplaceableUnits);
+        var soloUnit = Assert.Single(preparation.Units, unit => unit.Elements[0].Id == "one");
+        var shareableUnit = Assert.Single(preparation.Units, unit => unit.Elements[0].Id == "two");
+        Assert.True(soloUnit.MustBeAlone);
+        Assert.False(shareableUnit.MustBeAlone);
     }
 
     [Fact]
@@ -299,6 +294,143 @@ public class PalletOptimizationDraftTests
     }
 
     [Fact]
+    public void OrderPackingPlanGenerator_SplitsMatchingMarksAcrossDisjointPalletTypes()
+    {
+        var wood = Pallet(1, "wood");
+        var aFrame = Pallet(2, "a-frame");
+        var order = new Order
+        {
+            Id = "order-marked-types",
+            Elements =
+            [
+                Element("wood-part", mark: "location-1", allowedTypes: ["wood"]),
+                Element("frame-part-1", mark: "location-1", allowedTypes: ["a-frame"]),
+                Element("frame-part-2", mark: "location-1", allowedTypes: ["a-frame"])
+            ]
+        };
+
+        var result = new OrderPackingPlanGenerator().Generate(
+            order,
+            [wood, aFrame],
+            new PalletOptimizationSettings());
+
+        Assert.True(result.IsComplete);
+        Assert.Single(result.Pallets, pallet => pallet.PalletTypeCode == "wood");
+        var manualFrame = Assert.Single(result.Pallets, pallet =>
+            pallet.PalletTypeCode == "a-frame" && pallet.RequiresManualPlacement);
+        Assert.Equal(["frame-part-1", "frame-part-2"], manualFrame.ManualElementIds);
+        Assert.Empty(result.UnpackedElements);
+    }
+
+    [Fact]
+    public void OrderPackingPlanGenerator_RecommendsSpecialPalletTypeWithoutAssumingElementsSharePhysicalPallet()
+    {
+        var aFrame = Pallet(1, "a-frame");
+        aFrame.MaxWeightKg = 10m;
+        var order = new Order
+        {
+            Id = "order-manual-type-recommendation",
+            Elements =
+            [
+                Element("frame-1", weightKg: 20m, mark: "same", maxOtherElementsOnPallet: 0, allowedTypes: ["a-frame"]),
+                Element("frame-2", weightKg: 20m, mark: "same", maxOtherElementsOnPallet: 0, allowedTypes: ["a-frame"])
+            ]
+        };
+
+        var result = new OrderPackingPlanGenerator().Generate(
+            order,
+            [aFrame],
+            new PalletOptimizationSettings());
+
+        Assert.True(result.IsComplete);
+        var recommendation = Assert.Single(result.Pallets);
+        Assert.True(recommendation.RequiresManualPlacement);
+        Assert.Equal(["frame-1", "frame-2"], recommendation.ManualElementIds);
+        Assert.Empty(recommendation.Elements);
+    }
+
+    [Fact]
+    public void OrderPackingPlanGenerator_PrefersAnExistingLoadWithTheSameMark()
+    {
+        var wood = Pallet(1, "wood", selectionWeight: 1m);
+        var steel = Pallet(2, "steel", selectionWeight: 10m);
+        var order = new Order
+        {
+            Id = "order-mark-affinity",
+            Elements =
+            [
+                Element("a-mark-a-wood", mark: "A", allowedTypes: ["wood"]),
+                Element("b-mark-b-steel", mark: "B", allowedTypes: ["steel"]),
+                Element("c-mark-a-either", mark: "A", allowedTypes: ["wood", "steel"])
+            ]
+        };
+
+        var result = new OrderPackingPlanGenerator().Generate(
+            order,
+            [wood, steel],
+            new PalletOptimizationSettings());
+
+        Assert.True(result.IsComplete);
+        Assert.Equal(2, result.Pallets.Count);
+        var woodPallet = Assert.Single(result.Pallets, pallet => pallet.PalletTypeCode == "wood");
+        var steelPallet = Assert.Single(result.Pallets, pallet => pallet.PalletTypeCode == "steel");
+        Assert.Equal(["a-mark-a-wood", "c-mark-a-either"],
+            woodPallet.Elements.Select(element => element.ElementId).OrderBy(id => id, StringComparer.Ordinal));
+        Assert.Equal(["b-mark-b-steel"], steelPallet.Elements.Select(element => element.ElementId));
+    }
+
+    [Fact]
+    public void OrderPackingPlanGenerator_SplitsSameMarkWhenPalletElementLimitIsReached()
+    {
+        var definition = Pallet(1, "wood");
+        var order = new Order
+        {
+            Id = "order-mark-count-limit",
+            Elements =
+            [
+                Element("first", mark: "same", maxOtherElementsOnPallet: 1),
+                Element("second", mark: "same", maxOtherElementsOnPallet: 1),
+                Element("third", mark: "same", maxOtherElementsOnPallet: 1)
+            ]
+        };
+
+        var result = new OrderPackingPlanGenerator().Generate(
+            order,
+            [definition],
+            new PalletOptimizationSettings());
+
+        Assert.True(result.IsComplete);
+        Assert.Equal(2, result.Pallets.Count);
+        Assert.Equal(3, result.Pallets.Sum(pallet => pallet.Elements.Count));
+        Assert.All(result.Pallets, pallet => Assert.InRange(pallet.Elements.Count, 1, 2));
+    }
+
+    [Fact]
+    public void OrderPackingPlanGenerator_OpensAnotherPalletWhenSameMarkElementsCannotShareLayout()
+    {
+        var definition = Pallet(1, "wood");
+        var order = new Order
+        {
+            Id = "order-mark-layout-limit",
+            Elements =
+            [
+                Element("wide-1", mark: "same", heightMm: 100, widthMm: 700, lengthMm: 700),
+                Element("wide-2", mark: "same", heightMm: 100, widthMm: 700, lengthMm: 700)
+            ]
+        };
+
+        var result = new OrderPackingPlanGenerator().Generate(
+            order,
+            [definition],
+            new PalletOptimizationSettings { MaxLayers = 1 });
+
+        Assert.True(result.IsComplete);
+        Assert.Equal(2, result.Pallets.Count);
+        Assert.All(result.Pallets, pallet => Assert.Single(pallet.Elements));
+        Assert.Empty(result.UnpackedElements);
+    }
+
+    [Fact]
     public void OrderPackingPlanGenerator_ReturnsPartialPlanWhenAnElementDoesNotFitAnyPallet()
     {
         var definition = Pallet(1, "wood");
@@ -323,7 +455,7 @@ public class PalletOptimizationDraftTests
     }
 
     [Fact]
-    public void OrderPackingPlanGenerator_UsesRotationSettingsWhenChoosingAnOrientation()
+    public void OrderPackingPlanGenerator_UsesRotationSettingsAndAllowsLayingDownASingleton()
     {
         var definition = Pallet(1, "wood");
         definition.MaxHeightMm = 400;
@@ -363,11 +495,26 @@ public class PalletOptimizationDraftTests
                 AllowRotationAboveMaxHeight = false
             });
 
-        Assert.False(rotationNotAllowed.IsComplete);
-        Assert.False(aboveHeightRotationDisabled.IsComplete);
         var placed = Assert.Single(rotationAllowed.Pallets).Elements;
         Assert.Equal(2, placed.Count);
         Assert.All(placed, element => Assert.True(element.IsTurned));
+
+        Assert.True(rotationNotAllowed.IsComplete);
+        Assert.Equal(2, rotationNotAllowed.Pallets.Count);
+        Assert.All(rotationNotAllowed.Pallets.SelectMany(pallet => pallet.Elements), element =>
+        {
+            Assert.False(element.IsTurned);
+            Assert.True(element.IsLaidDown);
+        });
+
+        Assert.True(aboveHeightRotationDisabled.IsComplete);
+        Assert.Equal(2, aboveHeightRotationDisabled.Pallets.Count);
+        var laidDown = aboveHeightRotationDisabled.Pallets.SelectMany(pallet => pallet.Elements);
+        Assert.All(laidDown, element =>
+        {
+            Assert.False(element.IsTurned);
+            Assert.True(element.IsLaidDown);
+        });
     }
 
     [Fact]
@@ -391,7 +538,7 @@ public class PalletOptimizationDraftTests
 
         var eligible = PalletEligibility.GetCompatibleDefinitions(group, definitions);
 
-        Assert.Equal([2, 1], eligible.Select(definition => definition.Id));
+        Assert.Equal([1, 2], eligible.Select(definition => definition.Id));
     }
 
     [Theory]
@@ -765,11 +912,11 @@ public class PalletOptimizationDraftTests
             new PalletOptimizationSettings { MaxHeightWidthFactor = 0.5m });
 
         Assert.False(heightResult.IsValid);
-        Assert.Contains("height", heightResult.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("højde", heightResult.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.False(weightResult.IsValid);
-        Assert.Contains("weight", weightResult.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("vægt", weightResult.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.False(factorResult.IsValid);
-        Assert.Contains("height-to-width", factorResult.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("højde/bredde", factorResult.Reason, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

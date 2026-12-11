@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
@@ -65,17 +67,23 @@ public sealed class PalletLayoutCandidatePlanner
         var configuredPalletLengthMm = direction == PalletPlacementDirection.AlongLength
             ? pallet.LengthMm
             : pallet.WidthMm;
+        var placementAxisName = direction == PalletPlacementDirection.AlongLength
+            ? "pallens længde"
+            : "pallens bredde";
+        var crossAxisName = direction == PalletPlacementDirection.AlongLength
+            ? "pallens bredde"
+            : "pallens længde";
 
         if (settings.MaxPackedPalletLengthMm is int maxLength && configuredPalletLengthMm > maxLength)
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                "The pallet exceeds the configured maximum packed-pallet length.",
+                $"{char.ToUpperInvariant(placementAxisName[0]) + placementAxisName[1..]} er {configuredPalletLengthMm} mm, men indstillingen Maks. længde er {maxLength} mm.",
                 PackingFailureKind.PalletLength);
         }
 
         var overhangMm = pallet.AllowedOverhangMm;
         var availableSpreadMm = spreadAxisMm + 2 * overhangMm;
-        var orderedColumns = OrderColumnsTallestAtTheSides(columnCandidate.Columns);
+        var orderedColumns = OrderColumnsByCombinedProfile(columnCandidate.Columns, direction);
         var spreadSizes = new List<int>(orderedColumns.Count);
         var longitudinalSizes = new List<int>(orderedColumns.Count);
 
@@ -95,14 +103,14 @@ public sealed class PalletLayoutCandidatePlanner
             if (sizeOnLongitudinalAxis > longitudinalAxisMm + 2 * overhangMm)
             {
                 return PalletLayoutCandidateBuildResult.Failure(
-                    "A column exceeds the pallet dimension along the selected placement direction.",
+                    $"Søjlens mål kræver {sizeOnLongitudinalAxis} mm langs {placementAxisName}; {placementAxisName} med tilladt overhæng er {longitudinalAxisMm + 2 * overhangMm} mm.",
                     PackingFailureKind.ColumnLength);
             }
 
             if (sizeOnSpreadAxis > availableSpreadMm)
             {
                 return PalletLayoutCandidateBuildResult.Failure(
-                    "A column is wider than the space available across the pallet.",
+                    $"Søjlens mål kræver {sizeOnSpreadAxis} mm i {crossAxisName}; {crossAxisName} med tilladt overhæng er {availableSpreadMm} mm.",
                     PackingFailureKind.ColumnWidth);
             }
 
@@ -113,7 +121,7 @@ public sealed class PalletLayoutCandidatePlanner
         if (spreadSizes.Sum(size => (long)size) > availableSpreadMm)
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                "The columns do not fit next to each other even without spacing.",
+                $"Søjlerne kræver tilsammen {spreadSizes.Sum(size => (long)size)} mm på tværs; der er kun {availableSpreadMm} mm til rådighed, selv uden afstand mellem søjlerne.",
                 PackingFailureKind.ColumnRowWidth);
         }
 
@@ -130,7 +138,7 @@ public sealed class PalletLayoutCandidatePlanner
                 out var spreadOffsets))
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                "The columns do not fit on the pallet with the configured minimum spacing.",
+                $"Søjlerne kan være på pallen uden afstand, men ikke med den krævede minimumsafstand på {minimumSpacingMm} mm. Til rådighed: {availableSpreadMm} mm.",
                 PackingFailureKind.ColumnSpacing);
         }
 
@@ -140,15 +148,8 @@ public sealed class PalletLayoutCandidatePlanner
         if (totalHeightMm > allowedTotalHeightMm || tallestColumnMm > pallet.MaxHeightMm)
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                "The packed pallet exceeds the pallet definition or configured height limit.",
+                $"Den samlede højde bliver {totalHeightMm} mm inkl. palle. Grænsen er {allowedTotalHeightMm} mm inkl. palle{(tallestColumnMm > pallet.MaxHeightMm ? $"; palledefinitionens grænse for elementer oven på pallen er {pallet.MaxHeightMm} mm" : string.Empty)}.",
                 PackingFailureKind.PalletHeight);
-        }
-
-        if (settings.MaxStackingHeightMm is int maxStackingHeight && tallestColumnMm > maxStackingHeight)
-        {
-            return PalletLayoutCandidateBuildResult.Failure(
-                "A column exceeds the configured maximum height above the pallet.",
-                PackingFailureKind.Stacking);
         }
 
         var totalWeightKg = pallet.OwnWeightKg + columnCandidate.TotalWeightKg;
@@ -158,7 +159,7 @@ public sealed class PalletLayoutCandidatePlanner
         if (totalWeightKg > allowedWeightKg)
         {
             return PalletLayoutCandidateBuildResult.Failure(
-                "The packed pallet exceeds the pallet definition or configured weight limit.",
+                $"Pallens samlede vægt bliver {FormatWeight(totalWeightKg)} kg inkl. palle; den laveste gældende grænse er {FormatWeight(allowedWeightKg)} kg.",
                 PackingFailureKind.PalletWeight);
         }
 
@@ -167,13 +168,13 @@ public sealed class PalletLayoutCandidatePlanner
             if (maxHeightWidthFactor <= 0)
             {
                 return PalletLayoutCandidateBuildResult.Failure(
-                    "The maximum height-to-width factor must be greater than zero.");
+                    "Maksimal højde/bredde faktor skal være større end 0.");
             }
 
             if (totalHeightMm > pallet.WidthMm * maxHeightWidthFactor)
             {
                 return PalletLayoutCandidateBuildResult.Failure(
-                    "The packed pallet exceeds the configured maximum height-to-width factor.",
+                    $"Den samlede højde bliver {totalHeightMm} mm, men højde/bredde-faktoren tillader højst {Math.Floor(pallet.WidthMm * maxHeightWidthFactor)} mm for denne pallebredde ({pallet.WidthMm} mm × {maxHeightWidthFactor.ToString("0.##", CultureInfo.GetCultureInfo("da-DK"))}).",
                     PackingFailureKind.HeightWidthRatio);
             }
         }
@@ -212,31 +213,55 @@ public sealed class PalletLayoutCandidatePlanner
         return PalletLayoutCandidateBuildResult.Success(candidate);
     }
 
-    private static IReadOnlyList<PalletColumn> OrderColumnsTallestAtTheSides(
-        IReadOnlyList<PalletColumn> columns)
+    private static string FormatWeight(decimal weightKg) =>
+        weightKg.ToString("0.##", CultureInfo.GetCultureInfo("da-DK"));
+
+    private static IReadOnlyList<PalletColumn> OrderColumnsByCombinedProfile(
+        IReadOnlyList<PalletColumn> columns,
+        PalletPlacementDirection direction)
     {
-        var tallestFirst = columns
-            .OrderByDescending(column => column.HeightMm)
-            .ThenByDescending(column => column.WeightKg)
-            .ThenBy(column => column.Elements
+        var profiles = columns
+            .Select(column => new
+            {
+                Column = column,
+                HeightMm = column.HeightMm,
+                LongitudinalLengthMm = column.Elements
+                    .Select(element => element.GetPalletAxisDimensions(direction))
+                    .Max(dimensions => direction == PalletPlacementDirection.AlongLength
+                        ? dimensions.LengthMm
+                        : dimensions.WidthMm)
+            })
+            .ToArray();
+
+        var tallestMm = profiles.Max(profile => profile.HeightMm);
+        var longestMm = profiles.Max(profile => profile.LongitudinalLengthMm);
+        var largestProfilesFirst = profiles
+            .OrderByDescending(profile =>
+                (double)profile.HeightMm / tallestMm +
+                (double)profile.LongitudinalLengthMm / longestMm)
+            .ThenByDescending(profile => profile.HeightMm)
+            .ThenByDescending(profile => profile.LongitudinalLengthMm)
+            .ThenByDescending(profile => profile.Column.WeightKg)
+            .ThenBy(profile => profile.Column.Elements
                 .Select(element => element.Element.Id)
                 .OrderBy(id => id, StringComparer.Ordinal)
                 .First(), StringComparer.Ordinal)
+            .Select(profile => profile.Column)
             .ToArray();
 
-        var ordered = new PalletColumn[tallestFirst.Length];
+        var ordered = new PalletColumn[largestProfilesFirst.Length];
         var left = 0;
         var right = ordered.Length - 1;
 
-        for (var index = 0; index < tallestFirst.Length; index++)
+        for (var index = 0; index < largestProfilesFirst.Length; index++)
         {
             if (index % 2 == 0)
             {
-                ordered[left++] = tallestFirst[index];
+                ordered[left++] = largestProfilesFirst[index];
             }
             else
             {
-                ordered[right--] = tallestFirst[index];
+                ordered[right--] = largestProfilesFirst[index];
             }
         }
 

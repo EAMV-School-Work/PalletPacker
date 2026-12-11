@@ -13,5 +13,10 @@ public enum PackingFailureKind
     PalletWeight,
     HeightWidthRatio,
     ColumnWidth,
-    ColumnRowWidth
+    ColumnRowWidth,
+    MaxLayers,
+    StackedElementWeight,
+    StackedHeight,
+    StackedElementOverhang,
+    WeightOnSupportedElement
 }

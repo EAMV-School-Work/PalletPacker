@@ -29,7 +29,8 @@ public sealed class PalletColumnPlanner
         PalletPlacementDirection direction,
         PalletOptimizationSettings settings,
         int? palletMaxHeightMm,
-        PalletDefinition? pallet = null)
+        PalletDefinition? pallet = null,
+        ICollection<PackingFailureDetail>? rejectedPlacements = null)
     {
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(settings);
@@ -75,11 +76,9 @@ public sealed class PalletColumnPlanner
 
             foreach (var orientation in orientations)
             {
-                // With a pallet, the layout check can report why each orientation failed.
-                if (pallet is not null || settings.MaxStackingHeightMm is not int height || orientation.HeightMm <= height)
-                {
-                    yield return [new PalletColumn([orientation])];
-                }
+                // An element directly on the pallet is not stacked, so the stacking-height
+                // limit does not apply to its own height.
+                yield return [new PalletColumn([orientation])];
             }
 
             yield break;
@@ -88,7 +87,7 @@ public sealed class PalletColumnPlanner
         var choices = orderedElements
             .Select(element => GetAllowedOrientations(element, false, settings, palletMaxHeightMm))
             .ToArray();
-        var lowerFirst = BuildColumns(choices, targetColumnCount, direction, settings, pallet, preferUnturned: false);
+        var lowerFirst = BuildColumns(choices, targetColumnCount, direction, settings, pallet, preferUnturned: false, rejectedPlacements);
         if (lowerFirst is not null)
         {
             yield return lowerFirst;
@@ -97,7 +96,7 @@ public sealed class PalletColumnPlanner
         if (choices.Any(orientations => orientations.Count > 1))
         {
             // Trying unturned bases can change which elements can share a stack.
-            var unturnedFirst = BuildColumns(choices, targetColumnCount, direction, settings, pallet, preferUnturned: true);
+            var unturnedFirst = BuildColumns(choices, targetColumnCount, direction, settings, pallet, preferUnturned: true, rejectedPlacements);
             if (unturnedFirst is not null && (lowerFirst is null ||
                 !lowerFirst.Zip(unturnedFirst).All(pair => pair.First.Elements.SequenceEqual(pair.Second.Elements))))
             {
@@ -112,14 +111,14 @@ public sealed class PalletColumnPlanner
         PalletPlacementDirection direction,
         PalletOptimizationSettings settings,
         PalletDefinition? pallet,
-        bool preferUnturned)
+        bool preferUnturned,
+        ICollection<PackingFailureDetail>? rejectedPlacements)
     {
         var plannedColumns = new List<List<OrientedElement>>(targetColumnCount);
 
         for (var index = 0; index < targetColumnCount; index++)
         {
             var orientation = choices[index]
-                .Where(oriented => settings.MaxStackingHeightMm is not int height || oriented.HeightMm <= height)
                 .OrderByDescending(oriented => FitsFootprint(oriented, direction, pallet))
                 .ThenBy(oriented => preferUnturned && oriented.IsTurned)
                 .ThenBy(oriented => oriented.HeightMm)
@@ -138,7 +137,7 @@ public sealed class PalletColumnPlanner
         {
             var placement = plannedColumns
                 .SelectMany((column, columnIndex) => orientations
-                    .Where(oriented => CanStack(column, oriented, direction, settings))
+                    .Where(oriented => CanStack(column, oriented, direction, settings, rejectedPlacements))
                     .Select(oriented => new
                     {
                         ColumnIndex = columnIndex,
@@ -181,27 +180,45 @@ public sealed class PalletColumnPlanner
         IReadOnlyList<OrientedElement> column,
         OrientedElement upper,
         PalletPlacementDirection direction,
-        PalletOptimizationSettings settings)
+        PalletOptimizationSettings settings,
+        ICollection<PackingFailureDetail>? rejectedPlacements)
     {
-        if (column.Count == 0 || upper.IsLaidDown)
+        if (column.Count == 0)
         {
+            return false;
+        }
+
+        if (upper.IsLaidDown)
+        {
+            rejectedPlacements?.Add(new PackingFailureDetail(
+                PackingFailureKind.Stacking,
+                $"{upper.Element.Id} er lagt ned og kan derfor ikke stables oven på et andet element."));
             return false;
         }
 
         if (settings.MaxLayers is int maxLayers && column.Count + 1 > maxLayers)
         {
+            rejectedPlacements?.Add(new PackingFailureDetail(
+                PackingFailureKind.MaxLayers,
+                $"{upper.Element.Id} ville blive lag {column.Count + 1}, men Maks. antal lag er {maxLayers}."));
             return false;
         }
 
         if (settings.MaxStackedElementWeightKg is decimal maxStackedWeight &&
             upper.Element.WeightKg > maxStackedWeight)
         {
+            rejectedPlacements?.Add(new PackingFailureDetail(
+                PackingFailureKind.StackedElementWeight,
+                $"{upper.Element.Id} vejer {upper.Element.WeightKg:0.##} kg, men Maks. vægt for stablet element er {maxStackedWeight:0.##} kg."));
             return false;
         }
 
-        var newHeight = column.Sum(item => item.HeightMm) + upper.HeightMm;
-        if (settings.MaxStackingHeightMm is int maxStackingHeight && newHeight > maxStackingHeight)
+        var upperStartHeight = column.Sum(item => item.HeightMm);
+        if (settings.MaxStackingHeightMm is int maxStackingHeight && upperStartHeight > maxStackingHeight)
         {
+            rejectedPlacements?.Add(new PackingFailureDetail(
+                PackingFailureKind.StackedHeight,
+                $"{upper.Element.Id} ville begynde {upperStartHeight} mm over pallen, men Maks. stablehøjde er {maxStackingHeight} mm."));
             return false;
         }
 
@@ -216,6 +233,15 @@ public sealed class PalletColumnPlanner
                 supportWidth,
                 settings.MaxTotalStackedElementOverhangPercent))
         {
+            var overhangPercent = StackedElementFootprintRule.GetTotalDifferencePercent(
+                upperLength,
+                upperWidth,
+                supportLength,
+                supportWidth,
+                countSmallerDimensionsAsNegative: settings.MaxTotalStackedElementOverhangPercent < 0);
+            rejectedPlacements?.Add(new PackingFailureDetail(
+                PackingFailureKind.StackedElementOverhang,
+                $"{upper.Element.Id} kræver {overhangPercent:0.##}% samlet overmål på elementet under; Maks. samlet overmål er {settings.MaxTotalStackedElementOverhangPercent:0.##}%."));
             return false;
         }
 
@@ -231,6 +257,9 @@ public sealed class PalletColumnPlanner
 
                 if (weightAbove > supportedWeightLimit)
                 {
+                    rejectedPlacements?.Add(new PackingFailureDetail(
+                        PackingFailureKind.WeightOnSupportedElement,
+                        $"Stabling af {upper.Element.Id} giver {column[supportIndex].Element.Id} {weightAbove:0.##} kg ovenpå, men grænsen er {supportedWeightLimit:0.##} kg ({maxStackWeightPercent:0.##}% af elementets egen vægt)."));
                     return false;
                 }
             }

@@ -12,8 +12,8 @@ internal static class PackingPlanPersistenceMapper
         PalletOptimizationSettings settings)
     {
         var reasonsByElementId = displayResult.UnpackedGroups
-            .SelectMany(group => group.ElementIds.Select(elementId => (elementId, group.Reason)))
-            .ToDictionary(item => item.elementId, item => item.Reason, StringComparer.Ordinal);
+            .SelectMany(group => group.Elements.Select(element => (element.ElementId, group.Reason)))
+            .ToDictionary(item => item.ElementId, item => item.Reason, StringComparer.Ordinal);
 
         var plan = new PackingPlan
         {

@@ -1,3 +1,5 @@
+using PalletPacker.Core.Optimization;
+
 namespace PalletPacker.Web.Models.Home;
 
 public sealed record OrderPackingPlanResultViewModel(
@@ -9,6 +11,11 @@ public sealed record OrderPackingPlanResultViewModel(
     public int ManualPlacementElementCount => Pallets.Where(pallet => pallet.RequiresManualPlacement).Sum(pallet => pallet.ElementCount);
     public int UnpackedElementCount => UnpackedGroups.Sum(group => group.ElementIds.Count);
     public int TotalElementCount => PlacedElementCount + ManualPlacementElementCount + UnpackedElementCount;
+    public IReadOnlyList<string> ManualRecommendationTypeNames => Pallets
+        .Where(pallet => pallet.RequiresManualPlacement)
+        .Select(pallet => pallet.PalletDefinitionName)
+        .Distinct(StringComparer.Ordinal)
+        .ToArray();
     public bool IsComplete => UnpackedElementCount == 0;
     public bool RequiresManualPlacement => ManualPlacementElementCount > 0;
 }
@@ -46,6 +53,17 @@ public sealed record PackedElementResultViewModel(
     int WidthMm);
 
 public sealed record UnpackedGroupResultViewModel(
-    string? Mark,
-    IReadOnlyList<string> ElementIds,
-    string Reason);
+    PackingFailureKind Kind,
+    string Title,
+    string Reason,
+    IReadOnlyList<UnpackedElementResultViewModel> Elements)
+{
+    public IReadOnlyList<string> ElementIds => Elements.Select(element => element.ElementId).ToArray();
+    public string? Mark => Elements.Select(element => element.Mark).Distinct(StringComparer.Ordinal).Count() == 1
+        ? Elements[0].Mark
+        : null;
+}
+
+public sealed record UnpackedElementResultViewModel(
+    string ElementId,
+    string? Mark);

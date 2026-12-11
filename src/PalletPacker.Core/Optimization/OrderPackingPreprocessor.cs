@@ -49,8 +49,9 @@ public static class OrderPackingPreprocessor
 
     private static string DescribeGroup(ElementPackingGroup group)
     {
+        var element = group.Elements[0];
         return group.Mark is null
-            ? $"element '{group.Elements[0].Id}'"
-            : $"packing group '{group.Mark}'";
+            ? $"element '{element.Id}'"
+            : $"element '{element.Id}' with mark '{group.Mark}'";
     }
 }

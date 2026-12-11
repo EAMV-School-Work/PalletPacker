@@ -47,11 +47,26 @@ internal static class PackingPlanResultMapper
             .ToArray();
 
         var unpackedGroups = plan.UnpackedElements
-            .GroupBy(element => (element.Mark, SingleElementId: element.Mark is null ? element.ElementId : null))
+            .Select(element => new
+            {
+                element.ElementId,
+                element.Mark,
+                Kind = Enum.TryParse<PackingFailureKind>(element.FailureKindCode, out var kind)
+                    ? kind
+                    : PackingFailureKind.Layout,
+                Reason = SummarizeStoredReason(element.Reason)
+            })
+            .GroupBy(element => (element.Kind, element.Reason))
+            .OrderBy(group => group.Key.Kind)
             .Select(group => new UnpackedGroupResultViewModel(
-                group.Key.Mark,
-                group.Select(element => element.ElementId).OrderBy(id => id, StringComparer.Ordinal).ToArray(),
-                group.First().Reason))
+                group.Key.Kind,
+                DescribeFailureTitle(group.Key.Kind),
+                group.Key.Reason,
+                group.OrderBy(element => element.ElementId, StringComparer.Ordinal)
+                    .Select(element => new UnpackedElementResultViewModel(
+                        element.ElementId,
+                        element.Mark))
+                    .ToArray()))
             .ToArray();
 
         return new OrderPackingPlanResultViewModel(plan.OrderId, pallets, unpackedGroups);
@@ -63,15 +78,24 @@ internal static class PackingPlanResultMapper
     {
         var elementsById = orderElements.ToDictionary(element => element.Id, StringComparer.Ordinal);
         var unpackedGroups = result.UnpackedElements
-            .GroupBy(failure => (failure.Mark, SingleElementId: failure.Mark is null ? failure.ElementId : null))
-            .Select(group =>
+            .Select(failure =>
             {
-                var ids = group.Select(failure => failure.ElementId).ToArray();
-                return new UnpackedGroupResultViewModel(
-                    group.Key.Mark,
-                    ids,
-                    DescribeFailure(group.First().Kind, ids.Select(id => elementsById[id]).ToArray()));
+                var reason = failure.Blockers.Count > 0
+                    ? SummarizeBlockers(failure.Blockers)
+                    : DescribeFailure(failure.Kind, [elementsById[failure.ElementId]]);
+                return (Failure: failure, Reason: reason);
             })
+            .GroupBy(item => (item.Failure.Kind, item.Reason))
+            .OrderBy(group => group.Key.Kind)
+            .Select(group => new UnpackedGroupResultViewModel(
+                group.Key.Kind,
+                DescribeFailureTitle(group.Key.Kind),
+                group.Key.Reason,
+                group.OrderBy(item => item.Failure.ElementId, StringComparer.Ordinal)
+                    .Select(item => new UnpackedElementResultViewModel(
+                        item.Failure.ElementId,
+                        item.Failure.Mark))
+                    .ToArray()))
             .ToArray();
 
         return new OrderPackingPlanResultViewModel(
@@ -84,9 +108,17 @@ internal static class PackingPlanResultMapper
     {
         if (pallet.RequiresManualPlacement)
         {
+            var palletTypeName = pallet.PalletTypeCode switch
+            {
+                PalletTypeCatalog.AFrame => "A-formet palle",
+                PalletTypeCatalog.StandardWood => "standard træpalle",
+                PalletTypeCatalog.StandardSteel => "standard stålpalle",
+                _ => pallet.PalletDefinitionName
+            };
+
             return new PackedPalletResultViewModel(
                 pallet.SequenceNumber,
-                pallet.PalletDefinitionName,
+                palletTypeName,
                 "Placering udføres manuelt",
                 "Placér elementerne på pallen efter manuel vurdering.",
                 pallet.TotalHeightMm,
@@ -189,8 +221,9 @@ internal static class PackingPlanResultMapper
         switch (kind)
         {
             case PackingFailureKind.NoCompatiblePallet:
-                var commonTypes = elements[0].AllowedPalletTypes
-                    .Where(type => elements.All(element => element.AllowedPalletTypes.Any(allowed => allowed.Code == type.Code)))
+                var allowedTypeNames = elements
+                    .SelectMany(element => element.AllowedPalletTypes)
+                    .DistinctBy(type => type.Code, StringComparer.Ordinal)
                     .OrderBy(type => type.Code, StringComparer.Ordinal)
                     .Select(type => type.Code switch
                     {
@@ -201,20 +234,22 @@ internal static class PackingPlanResultMapper
                     })
                     .ToArray();
 
-                if (commonTypes.Length == 0)
+                if (allowedTypeNames.Length == 0)
                 {
                     return elements.Count == 1
                         ? "Elementet har ingen tilladte palletyper."
-                        : "Elementerne med dette mærke har ingen fælles tilladt palletype.";
+                        : "Elementerne har ingen tilladte palletyper.";
                 }
 
-                return $"Der findes ingen aktiv, ikke arkiveret palledefinition blandt de tilladte typer ({string.Join(", ", commonTypes)}).";
+                return elements.Count == 1
+                    ? $"Der findes ingen aktiv, ikke arkiveret palledefinition af den tilladte type ({string.Join(", ", allowedTypeNames)})."
+                    : $"Der findes ingen aktiv, ikke arkiveret palledefinition blandt elementernes tilladte typer ({string.Join(", ", allowedTypeNames)}).";
 
             case PackingFailureKind.ElementLimit:
-                var constrained = elements.First(element => element.MaxOtherElementsOnPallet < elements.Count - 1);
+                var constrained = elements.First(element => element.MaxOtherElementsOnPallet < 0);
                 return constrained.MaxOtherElementsOnPallet < 0
                     ? $"{constrained.Id} har en ugyldig grænse for antal andre elementer på pallen."
-                    : $"{constrained.Id} må højst dele palle med {constrained.MaxOtherElementsOnPallet} andre elementer. Mærket kræver {elements.Count - 1}.";
+                    : "Elementets grænse for antal andre elementer på pallen er overskredet.";
 
             case PackingFailureKind.Stacking:
                 return "Ingen af de afprøvede søjleopstillinger overholder de aktuelle regler for stabling og orientering.";
@@ -237,4 +272,55 @@ internal static class PackingPlanResultMapper
                     : $"Algoritmen fandt ingen placering, der overholder alle grænser. En afprøvet placering faldt fra, fordi {obstacle}.";
         }
     }
+
+    private static string SummarizeBlockers(IReadOnlyList<PackingFailureDetail> blockers)
+    {
+        var reasons = blockers
+            .GroupBy(blocker => blocker.Kind)
+            .OrderBy(group => group.Key)
+            .Select(group => LowercaseFirstLetter(group.First().Message))
+            .Distinct(StringComparer.Ordinal)
+            .Take(2)
+            .ToArray();
+
+        return $"Ingen af de relevante palledefinitioner passer til elementet, fordi {string.Join(" Derudover: ", reasons)}";
+    }
+
+    private static string LowercaseFirstLetter(string value) =>
+        value.Length == 0 ? value : char.ToLowerInvariant(value[0]) + value[1..];
+
+    private static string SummarizeStoredReason(string reason)
+    {
+        var firstReason = reason
+        .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Contains(": ", StringComparison.Ordinal)
+                ? line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..]
+                : line)
+            .FirstOrDefault();
+
+        return string.IsNullOrWhiteSpace(firstReason)
+            ? "Ingen passende palledefinition blev fundet."
+            : $"Ingen af de relevante palledefinitioner passer til elementet, fordi {firstReason}";
+    }
+
+    private static string DescribeFailureTitle(PackingFailureKind kind) => kind switch
+    {
+        PackingFailureKind.NoCompatiblePallet => "Ingen tilgængelig palledefinition",
+        PackingFailureKind.ElementLimit => "Elementernes pallebegrænsninger",
+        PackingFailureKind.PalletLength => "Maksimal pallelængde",
+        PackingFailureKind.ColumnLength => "Søjlen er for lang til pallen",
+        PackingFailureKind.ColumnWidth => "Søjlen er for bred til pallen",
+        PackingFailureKind.ColumnRowWidth => "Søjlerne fylder for meget på tværs",
+        PackingFailureKind.ColumnSpacing => "Minimumsafstand kan ikke overholdes",
+        PackingFailureKind.PalletHeight => "Maksimal pallehøjde",
+        PackingFailureKind.PalletWeight => "Maksimal pallevægt",
+        PackingFailureKind.HeightWidthRatio => "Maksimal højde/bredde faktor",
+        PackingFailureKind.Stacking => "Stabling eller orientering",
+        PackingFailureKind.MaxLayers => "Maksimalt antal lag",
+        PackingFailureKind.StackedElementWeight => "Maksimal vægt for stablet element",
+        PackingFailureKind.StackedHeight => "Maksimal stablehøjde",
+        PackingFailureKind.StackedElementOverhang => "Overmål mellem stablede elementer",
+        PackingFailureKind.WeightOnSupportedElement => "Vægt oven på et element",
+        _ => "Ingen gyldig placering fundet"
+    };
 }

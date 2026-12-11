@@ -3,8 +3,9 @@ using PalletPacker.Core.Entities;
 namespace PalletPacker.Core.Optimization;
 
 /// <summary>
-/// An indivisible set of elements prepared before column planning. Elements in a marked
-/// unit must stay together; eligible pallet definitions are common to every member.
+/// An element prepared before column planning, with its own eligible pallet definitions.
+/// The mark is carried as affinity metadata and does not make other matching elements part
+/// of this unit.
 /// </summary>
 public sealed record PalletPackingUnit(
     ElementPackingGroup Group,

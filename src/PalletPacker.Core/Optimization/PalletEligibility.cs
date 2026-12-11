@@ -5,8 +5,8 @@ namespace PalletPacker.Core.Optimization;
 public static class PalletEligibility
 {
     /// <summary>
-    /// Returns active, non-archived pallet definitions allowed for every element in the group.
-    /// A mark group cannot be split across pallet types or pallets.
+    /// Returns active, non-archived pallet definitions allowed for every element in this
+    /// placement unit. Marks do not constrain pallet-type eligibility across other units.
     /// </summary>
     public static IReadOnlyList<PalletDefinition> GetCompatibleDefinitions(
         ElementPackingGroup group,
@@ -25,7 +25,7 @@ public static class PalletEligibility
             .Where(definition => group.Elements.All(element =>
                 element.AllowedPalletTypes.Any(type =>
                     string.Equals(type.Code, definition.PalletTypeCode, StringComparison.Ordinal))))
-            .OrderByDescending(definition => definition.SelectionWeight)
+            .OrderBy(definition => definition.SelectionWeight)
             .ThenBy(definition => definition.Id)
             .ToArray();
     }

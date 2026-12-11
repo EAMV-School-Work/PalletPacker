@@ -20,7 +20,8 @@ public sealed class PalletColumnCandidatePlanner
         PalletLoadCandidate loadCandidate,
         PalletPlacementDirection direction,
         PalletOptimizationSettings settings,
-        int preferredColumnCount = 5)
+        int preferredColumnCount = 5,
+        ICollection<PackingFailureDetail>? rejectedPlacements = null)
     {
         ArgumentNullException.ThrowIfNull(loadCandidate);
 
@@ -29,16 +30,18 @@ public sealed class PalletColumnCandidatePlanner
             direction,
             settings,
             preferredColumnCount,
-            loadCandidate.PalletDefinition);
+            loadCandidate.PalletDefinition,
+            rejectedPlacements);
     }
 
     public IReadOnlyList<PalletColumnCandidate> CreateCandidates(
         IReadOnlyList<Element> elements,
         PalletPlacementDirection direction,
         PalletOptimizationSettings settings,
-        int preferredColumnCount = 5)
+        int preferredColumnCount = 5,
+        ICollection<PackingFailureDetail>? rejectedPlacements = null)
     {
-        return CreateCandidatesCore(elements, direction, settings, preferredColumnCount, null);
+        return CreateCandidatesCore(elements, direction, settings, preferredColumnCount, null, rejectedPlacements);
     }
 
     private IReadOnlyList<PalletColumnCandidate> CreateCandidatesCore(
@@ -46,7 +49,8 @@ public sealed class PalletColumnCandidatePlanner
         PalletPlacementDirection direction,
         PalletOptimizationSettings settings,
         int preferredColumnCount,
-        PalletDefinition? pallet)
+        PalletDefinition? pallet,
+        ICollection<PackingFailureDetail>? rejectedPlacements)
     {
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(settings);
@@ -75,7 +79,8 @@ public sealed class PalletColumnCandidatePlanner
                     direction,
                     settings,
                     pallet?.MaxHeightMm,
-                    pallet))
+                    pallet,
+                    rejectedPlacements))
             {
                 candidates.Add(new PalletColumnCandidate(targetCount, columns));
             }
